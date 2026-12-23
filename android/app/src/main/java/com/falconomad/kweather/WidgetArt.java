@@ -279,7 +279,9 @@ final class WidgetArt {
             canvas.drawRect(0, 0, w, h, paint);
         }
         paint.setShader(null);
-        if (isNight) for (int i = 0; i < 34; i++) {
+        // Between falling snow or rain, stars would look like flakes that got stuck.
+        boolean isWet = cast == Cast.RAIN || cast == Cast.DRIZZLE || cast == Cast.STORM || cast == Cast.SNOW;
+        if (isNight && !isWet) for (int i = 0; i < 34; i++) {
             float r = 0.5f + noise(i, 3) * 0.8f;
             paint.setColor(alpha(0xFFFFFF, (0.25f + 0.5f * noise(i, 4)) * (1 - sky.daylight * 2)));
             canvas.drawCircle(noise(i, 1) * w, noise(i, 2) * h * 0.75f, r, paint);

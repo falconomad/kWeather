@@ -343,7 +343,8 @@ struct Backdrop: View {
                                    center: light, startRadius: 0, endRadius: reach * 0.75)
                 }
             }
-            if sky.daylight < 0.5 { stars.opacity(1 - Double(sky.daylight) * 2) }
+            // Between falling snow or rain, stars would look like flakes that got stuck.
+            if sky.daylight < 0.5 && !cast.isWet { stars.opacity(1 - Double(sky.daylight) * 2) }
         }
     }
 
