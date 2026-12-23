@@ -90,7 +90,7 @@ struct NowView: View {
                 ForEach(r.forecast.days.dropFirst(r.forecast.dayIndex(for: r.hour.date) + 1).prefix(4)) { day in
                     VStack(spacing: 2) {
                         Text(r.dayName(day)).font(.system(.footnote, design: .rounded).weight(.semibold))
-                        still(Reading.cast(of: day)).frame(width: 56, height: 48)
+                        still(Reading.cast(of: day), isBright: r.sky.isBright).frame(width: 56, height: 48)
                         Text(r.unit.text(day.high)).font(.system(.subheadline, design: .rounded).bold()).monospacedDigit()
                     }
                     .frame(maxWidth: .infinity)
@@ -470,7 +470,7 @@ struct LockView: View {
                     .gaugeStyle(.accessoryCircular)
                 default:
                     HStack(spacing: 6) {
-                        still(r.cast(.weather)).frame(width: 58, height: 58)
+                        still(r.cast(.weather), isBright: false).frame(width: 58, height: 58)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(r.unit.text(r.hour.temperature)).font(.system(size: 28, weight: .semibold, design: .rounded)).monospacedDigit()
                             Text(Metric.weather.headline(r)).font(.system(.caption, design: .rounded).weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
@@ -490,8 +490,9 @@ struct LockView: View {
 // MARK: Parts
 
 /// A character that holds still, for lists and the Lock Screen.
-private func still(_ cast: Cast) -> some View {
+private func still(_ cast: Cast, isBright: Bool = true) -> some View {
     Spotlight(cast: cast) { Picture(cast: cast, isIcon: true) }
+        .background { Weathering(cast: cast, isBright: isBright) }
 }
 
 /// Background, ink and the way into the app. Shared by all Home Screen widgets.
@@ -539,7 +540,7 @@ struct Player<Choice: PlacedIntent>: View {
             LiveCharacter(cast: who, clock: entry.clock, isLive: entry.isLive, daylight: reading.sky.daylight,
                           phase: who == .moon ? Moon.phase(on: reading.hour.date) : nil,
                           pressure: who == .dial ? reading.hour.pressure : nil,
-                          falling: metric == .weather ? reading.falling : nil, isBright: reading.sky.isBright)
+                          isBright: reading.sky.isBright)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
