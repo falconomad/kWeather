@@ -14,7 +14,7 @@
         android:layout_height="match_parent"
         android:scaleType="fitXY" />
 
-    <!-- Snow or rain behind the character. Empty when it is dry. -->
+    <!-- Snow behind the character. Empty when there is none. -->
     <FrameLayout
         android:id="@+id/fall"
         android:layout_width="match_parent"

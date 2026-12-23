@@ -77,7 +77,6 @@ final class WidgetArt {
         ink = sky.ink();
         cast = Cast.of(r, kind == Kind.RAIN ? Metric.WEATHER : metric);
         description = metric.title + ": " + metric.value(r) + (metric.unit == null ? "" : " " + metric.unit) + ". " + metric.headline(r);
-        fall = metric == Metric.WEATHER || metric == Metric.RAIN ? falling(r) : 0;
         switch (kind) {
             case NOW: case PAIR:
                 if (!isLow()) large(r, morning, kind == Kind.PAIR && isTomorrow);
@@ -88,18 +87,20 @@ final class WidgetArt {
             case RAIN: rain(r); break;
             default: measure(r, metric);
         }
+        fall = falling(sky.isBright());
         if (cast == Cast.MOON) shadeMoon(Moon.phase(r.hour.date));
         if (cast == Cast.DIAL) hand(r.hour.pressure);
     }
 
-    /** What comes down right now. */
-    private static int falling(Reading r) {
-        boolean isBright = r.sky.isBright();
-        switch (r.hour.condition) {
-            case SNOW: return isBright ? R.layout.fall_snow : R.layout.fall_snow_dark;
-            case RAIN: case STORM:
-                if (r.hour.precipitation > 1.4) return isBright ? R.layout.fall_rain : R.layout.fall_rain_dark;
-                return isBright ? R.layout.fall_drizzle : R.layout.fall_drizzle_dark;
+    /** Thin lines of rain from the cloud, or flakes around the snowman. The other characters have nothing around them. */
+    private int falling(boolean isBright) {
+        switch (cast) {
+            case RAIN: return isBright ? R.layout.fall_rain : R.layout.fall_rain_dark;
+            case DRIZZLE: return isBright ? R.layout.fall_drizzle : R.layout.fall_drizzle_dark;
+            case STORM: return isBright ? R.layout.fall_storm : R.layout.fall_storm_dark;
+            case SNOW:
+                if (Math.max(room.width(), room.height()) < 240) return isBright ? R.layout.fall_snow : R.layout.fall_snow_dark;
+                return isBright ? R.layout.fall_snow_wide : R.layout.fall_snow_wide_dark;
             default: return 0;
         }
     }

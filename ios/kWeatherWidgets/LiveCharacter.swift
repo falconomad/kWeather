@@ -13,7 +13,7 @@ import WidgetKit
 //
 //   once in 20 seconds   a tiny sway to and fro that takes two seconds
 //   once in 10 seconds   a blink. The sleepy ones peek instead, once in 20
-//   while it is wet      a little snow or rain behind the character, see Falling.swift
+//   while it is wet      snow or rain falls behind the character instead of the sway, see Falling.swift
 //
 // iOS doesn't move all clocks at exactly the same moment. Without a little overlap the character would sometimes be gone
 // for one frame, so every picture stays until the next one has surely arrived.
@@ -59,6 +59,8 @@ enum Cast: String {
     var sleeps: Bool { self == .snow || self == .moon || self == .mooncloud }
     /// Clouds turn blue at night, like in the app.
     var darkensAtNight: Bool { [.cloud, .rain, .drizzle, .storm, .snow, .wind, .fog].contains(self) }
+    /// Something falls around them.
+    var isWet: Bool { [.rain, .drizzle, .storm, .snow].contains(self) }
     var shines: Bool { [.sun, .sunhot, .suncloud, .moon, .mooncloud].contains(self) }
 }
 
@@ -199,8 +201,7 @@ struct LiveCharacter: View {
     var phase: Double?
     /// For the dial: hPa.
     var pressure: Double?
-    /// Snow or rain around it.
-    var falling: Falling.Kind?
+    /// For the colour of snow and rain.
     var isBright = true
 
     private var moves: Bool { isLive && !isDimmed && !calm && Shutter.areReady }
@@ -208,7 +209,7 @@ struct LiveCharacter: View {
     var body: some View {
         Spotlight(cast: cast) { figure }
             .colorMultiply(cast.darkensAtNight ? Color(Sky.blend(SIMD3(0.62, 0.67, 0.88), .one, daylight)) : .white)
-            .background { if let falling, moves { Falling(kind: falling, clock: clock, isBright: isBright) } }
+            .background { Weathering(cast: cast, clock: moves ? clock : nil, isBright: isBright) }
             // Also while iOS waits for the weather there is a character, and not a grey box.
             .unredacted()
             .accessibilityHidden(true)
@@ -216,11 +217,10 @@ struct LiveCharacter: View {
 
     private var figure: some View {
         ZStack {
-            if moves {
-                ZStack {
-                    Picture(cast: cast)
-                    if cast.sleeps { blink(at: 5.3).everyOtherTime(clock - 10) } else { blink(at: 5.3) }
-                }
+            if moves && cast.isWet {
+                awake
+            } else if moves {
+                awake
                 // Hidden during the first two of twenty seconds. It leaves a little late, when the sway has begun.
                 .mask {
                     ZStack {
@@ -234,6 +234,13 @@ struct LiveCharacter: View {
             }
             if let phase { MoonShade(phase: phase) }
             if let pressure { Hand(pressure: pressure) }
+        }
+    }
+
+    private var awake: some View {
+        ZStack {
+            Picture(cast: cast)
+            if cast.sleeps { blink(at: 5.3).everyOtherTime(clock - 10) } else { blink(at: 5.3) }
         }
     }
 

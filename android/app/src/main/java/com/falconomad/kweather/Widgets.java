@@ -176,7 +176,8 @@ final class Widgets {
             still.setImageViewResource(R.id.still, art.cast.still);
             v.addView(R.id.spot, still);
         } else {
-            if (art.fall != 0) v.addView(R.id.fall, new RemoteViews(c.getPackageName(), art.fall));
+            // Rain belongs to the cloud and stands behind it. Snow fills all the free space.
+            if (art.fall != 0) v.addView(art.cast == Cast.SNOW ? R.id.fall : R.id.spot, new RemoteViews(c.getPackageName(), art.fall));
             v.addView(R.id.spot, new RemoteViews(c.getPackageName(), isNight ? art.cast.movingAtNight : art.cast.moving));
         }
         if (art.front != null) {
