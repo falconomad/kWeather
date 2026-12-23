@@ -76,14 +76,17 @@ struct OpenMeteoSource: WeatherSource {
         let wind = filled(h.wind_speed_10m, 0), gust = filled(h.wind_gusts_10m, 0), direction = filled(h.wind_direction_10m, 0)
         let uv = filled(h.uv_index, 0), code = filled(h.weather_code, 0)
 
+        // Rain, its chance and its code tell of the hour that ends at their time. Here every hour tells of what begins with it.
+        func isWet(_ i: Int) -> Bool { [.rain, .snow, .storm].contains(condition(code: Int(code[i]), wind: 0)) }
         var hours = h.time.indices.map { i in
-            HourWeather(
+            let next = min(i + 1, h.time.count - 1)
+            return HourWeather(
                 date: Date(timeIntervalSince1970: h.time[i]),
                 temperature: temp[i], feelsLike: feels[i], dewPoint: dew[i], humidity: humidity[i] / 100,
-                precipitation: rain[i], chance: chance[i] / 100, cloudCover: cloud[i] / 100,
+                precipitation: rain[next], chance: chance[next] / 100, cloudCover: cloud[i] / 100,
                 visibility: sight[i] / 1000, pressure: pressure[i],
                 windSpeed: wind[i], windGust: max(gust[i], wind[i]), windDirection: direction[i], uvIndex: uv[i],
-                condition: condition(code: Int(code[i]), wind: wind[i]))
+                condition: condition(code: Int(code[isWet(i) || isWet(next) ? next : i]), wind: wind[i]))
         }
         guard hours.count > 1 else { throw Failure.empty }
         if let current = r.current { adjust(&hours, to: current) }
@@ -91,9 +94,12 @@ struct OpenMeteoSource: WeatherSource {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let groups = Dictionary(grouping: hours) { calendar.startOfDay(for: $0.date) }
+        // The service begins every day with the offset of the first one, an hour off after a clock change. Its noon is always on the right day.
+        // The sunset is taken from the same row, because in the far north it can come after midnight.
         func sun(_ list: [Double?], on start: Date) -> Date? {
-            list.compactMap { $0 }.filter { $0 > 0 }.map(Date.init(timeIntervalSince1970:))
-                .first { calendar.isDate($0, inSameDayAs: start) }
+            guard let row = r.daily.time.firstIndex(where: { calendar.isDate(Date(timeIntervalSince1970: $0 + 43_200), inSameDayAs: start) }),
+                  list.indices.contains(row), let time = list[row], time > 0 else { return nil }
+            return Date(timeIntervalSince1970: time)
         }
         let days: [DayWeather] = groups.keys.sorted().prefix(10).map { start in
             let list = groups[start]!
@@ -106,7 +112,7 @@ struct OpenMeteoSource: WeatherSource {
         }
 
         return Forecast(timeZone: zone, hours: hours, days: days,
-                        nextHour: minutes(r.minutely_15, now: now), fetched: now,
+                        nextHour: minutes(r.minutely_15, now: now), nextHourStart: now, fetched: now,
                         sourceName: "Open-Meteo.com", sourceURL: URL(string: "https://open-meteo.com/")!)
     }
 
@@ -127,6 +133,7 @@ struct OpenMeteoSource: WeatherSource {
         shift(\.pressure, to: c.pressure_msl)
         shift(\.windSpeed, to: c.wind_speed_10m, in: 0...400)
         shift(\.windGust, to: c.wind_gusts_10m, in: 0...500)
+        for k in [i, i + 1] { hours[k].windGust = max(hours[k].windGust, hours[k].windSpeed) }
         if let way = c.wind_direction_10m { hours[i].windDirection = way }
         if let code = c.weather_code { hours[i].condition = condition(code: Int(code), wind: c.wind_speed_10m ?? hours[i].windSpeed) }
     }
@@ -154,18 +161,24 @@ struct OpenMeteoSource: WeatherSource {
         return score.max { ($0.value, $0.key.rawValue) < ($1.value, $1.key.rawValue) }?.key ?? .cloudy
     }
 
-    /// Quarter-hour totals turned into a smooth line with one value a minute.
+    /// Quarter-hour totals turned into a line with one value a minute. Empty if a quarter of the next hour is unknown.
+    /// It is smooth while it rains, but begins and ends sharply: otherwise the rain would seem to start minutes too early.
     private static func minutes(_ q: Reply.Quarter?, now: Date) -> [Double] {
         guard let q, q.time.count > 1 else { return [] }
         let t0 = q.time[0]
-        func rate(_ i: Int) -> Double {
-            guard q.precipitation.indices.contains(i), let v = q.precipitation[i] else { return 0 }
+        func rate(_ i: Int) -> Double? {
+            guard q.precipitation.indices.contains(i), let v = q.precipitation[i] else { return nil }
             return v * 4 // mm in 15 minutes to mm per hour
         }
-        return (0..<60).map { m in
-            let x = (now.timeIntervalSince1970 + Double(m) * 60 - t0) / 900 - 0.5
-            let i = Int(x.rounded(.down)), f = x - Double(i)
-            return rate(i) + (rate(i + 1) - rate(i)) * f
+        var line: [Double] = []
+        for m in 0..<60 {
+            // Every quarter carries the time of its end, so the present belongs to the next one.
+            let x = (now.timeIntervalSince1970 + Double(m) * 60 - t0) / 900
+            let i = Int(x.rounded(.down)) + 1, fromMiddle = x - (Double(i) - 0.5)
+            guard let here = rate(i) else { return [] }
+            guard here > 0.1, let beside = rate(fromMiddle < 0 ? i - 1 : i + 1), beside > 0.1 else { line.append(here); continue }
+            line.append(here + (beside - here) * abs(fromMiddle))
         }
+        return line
     }
 }

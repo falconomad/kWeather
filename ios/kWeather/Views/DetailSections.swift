@@ -16,9 +16,8 @@ struct DetailSections: View, Equatable {
     var body: some View {
         let f = reading.forecast, sky = reading.sky
         VStack(alignment: .leading, spacing: 28) {
-            // The forecast may be a few minutes old. What has already passed is left out.
-            let coming = Array(f.nextHour.dropFirst(max(0, Int(model.now.timeIntervalSince(f.nextHourStart) / 60))))
-            if let peak = coming.max(), peak > 0.1 { nextHour(coming, peak: peak) }
+            let coming = f.comingMinutes(at: model.now)
+            if let peak = coming.max(), let summary = f.nextHourSummary(at: model.now) { nextHour(coming, peak: peak, summary: summary) }
             VStack(alignment: .leading, spacing: 4) {
                 let low = f.days.map(\.low).min() ?? 0, high = f.days.map(\.high).max() ?? 1
                 ForEach(f.days) { day in
@@ -33,9 +32,9 @@ struct DetailSections: View, Equatable {
         .padding(.bottom, 24)
     }
 
-    private func nextHour(_ values: [Double], peak: Double) -> some View {
+    private func nextHour(_ values: [Double], peak: Double, summary: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(summary(values)).font(.headline)
+            Text(summary).font(.headline)
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(values.indices, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 2).frame(height: max(3, CGFloat(values[i] / max(peak, 1)) * 60))
@@ -46,17 +45,7 @@ struct DetailSections: View, Equatable {
             HStack { Text("Now"); Spacer(); Text("\(values.count / 2) min"); Spacer(); Text("\(values.count) min") }.font(.footnote)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary(values))
-    }
-
-    private func summary(_ v: [Double]) -> String {
-        let hour = reading.forecast.hour(at: model.now)
-        let word = (hour?.temperature ?? 5) <= 1 ? "Snow" : "Rain"
-        if v[0] > 0.1 {
-            if let end = v.firstIndex(where: { $0 <= 0.1 }) { return "\(word) stops in about \(end) minutes" }
-            return "\(word) for the next hour"
-        }
-        return "\(word) starts in about \(v.firstIndex { $0 > 0.1 } ?? 0) minutes"
+        .accessibilityLabel(summary)
     }
 
     private func row(_ day: DayWeather, _ low: Double, _ high: Double, _ sky: Sky) -> some View {
