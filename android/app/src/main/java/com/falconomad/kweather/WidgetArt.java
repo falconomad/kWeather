@@ -199,7 +199,8 @@ final class WidgetArt {
         for (int i = 0; i < names.length; i++) {
             float x = 18 + part * (i + 0.5f);
             text(names[i], 12, Ui.MEDIUM, x, y + 8, 0.5f, part - 4, 16, 0.75f);
-            text(values[i], 15, Ui.BOLD, x, y + 25, 0.5f, part - 4, 20);
+            // Small enough for "10:30 PM" next to "14 km/h".
+            text(values[i], 13, Ui.BOLD, x, y + 25, 0.5f, part - 6, 20);
         }
     }
 

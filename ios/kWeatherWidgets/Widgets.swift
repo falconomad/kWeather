@@ -408,8 +408,10 @@ struct Facts: View {
             ForEach(list) { fact in
                 VStack(spacing: 1) {
                     Text(fact.name).font(.system(.caption, design: .rounded).weight(.medium)).opacity(0.75)
-                    Text(fact.value).font(.system(.subheadline, design: .rounded).bold()).monospacedDigit()
+                    // Small enough for "10:30 PM" next to "14 km/h".
+                    Text(fact.value).font(.system(.footnote, design: .rounded).bold()).monospacedDigit()
                 }
+                .padding(.horizontal, 3)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity)
             }
