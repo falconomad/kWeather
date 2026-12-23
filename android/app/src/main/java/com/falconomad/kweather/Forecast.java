@@ -1,0 +1,96 @@
+package com.falconomad.kweather;
+
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+/** All times are seconds since 1970. */
+final class Forecast {
+    static final class Hour {
+        double date;
+        double temperature, feelsLike, dewPoint;            // °C
+        double humidity, chance, cloudCover;                // 0...1
+        double precipitation;                               // mm per hour
+        double visibility;                                  // km
+        double pressure;                                    // hPa
+        double windSpeed, windGust;                         // km/h
+        double windDirection;                               // degrees, where the wind comes from
+        double uvIndex;
+        Condition condition = Condition.CLOUDY;
+
+        /** Numbers glide between hours. The condition changes on the hour. */
+        Hour blended(Hour n, double t) {
+            Hour h = new Hour();
+            h.date = date + (n.date - date) * t;
+            h.temperature = temperature + (n.temperature - temperature) * t;
+            h.feelsLike = feelsLike + (n.feelsLike - feelsLike) * t;
+            h.dewPoint = dewPoint + (n.dewPoint - dewPoint) * t;
+            h.humidity = humidity + (n.humidity - humidity) * t;
+            h.chance = chance + (n.chance - chance) * t;
+            h.cloudCover = cloudCover + (n.cloudCover - cloudCover) * t;
+            h.precipitation = precipitation + (n.precipitation - precipitation) * t;
+            h.visibility = visibility + (n.visibility - visibility) * t;
+            h.pressure = pressure + (n.pressure - pressure) * t;
+            h.windSpeed = windSpeed + (n.windSpeed - windSpeed) * t;
+            h.windGust = windGust + (n.windGust - windGust) * t;
+            h.windDirection = windDirection;
+            h.uvIndex = uvIndex + (n.uvIndex - uvIndex) * t;
+            h.condition = condition;
+            return h;
+        }
+    }
+
+    static final class Day {
+        double start, low, high, chance, precipitation, maxUV;
+        Condition condition = Condition.CLOUDY;
+        /** 0 if there is none, as in polar summer and winter. */
+        double sunrise, sunset;
+
+        boolean isDaylight(double date, boolean otherwise) {
+            if (sunrise == 0 || sunset == 0) return otherwise;
+            return date >= sunrise && date < sunset;
+        }
+    }
+
+    ZoneId zone = ZoneId.systemDefault();
+    List<Hour> hours = new ArrayList<>();
+    List<Day> days = new ArrayList<>();
+    /** Rain or snow in mm per hour for the 60 minutes after `nextHourStart`. Empty if unknown. */
+    double[] nextHour = new double[0];
+    double nextHourStart;
+    double fetched;
+    String sourceName = "", sourceURL = "";
+
+    Hour hour(double date) {
+        if (hours.isEmpty()) return null;
+        Hour first = hours.get(0), last = hours.get(hours.size() - 1);
+        if (date <= first.date) return first;
+        if (date >= last.date) return last;
+        // Hours are evenly spaced, so jump straight to the right one.
+        double position = (date - first.date) / 3600;
+        int i = Math.min(Math.max((int) position, 0), hours.size() - 2);
+        return hours.get(i).blended(hours.get(i + 1), position - i);
+    }
+
+    int dayIndex(double date) {
+        for (int i = days.size() - 1; i >= 0; i--) if (days.get(i).start <= date) return i;
+        return 0;
+    }
+
+    /** When the current condition ends, if that is within the next 12 hours. Otherwise 0. */
+    double conditionEnds(double date) {
+        if (hours.isEmpty()) return 0;
+        int i = (int) ((date - hours.get(0).date) / 3600);
+        if (i < 0 || i >= hours.size()) return 0;
+        Condition now = hours.get(i).condition;
+        for (int k = i; k < Math.min(hours.size(), i + 13); k++) if (hours.get(k).condition != now) return hours.get(k).date;
+        return 0;
+    }
+
+    Reading reading(double date, boolean fahrenheit) {
+        Hour hour = hour(date);
+        if (hour == null || days.isEmpty()) return null;
+        Day day = days.get(dayIndex(date));
+        return new Reading(hour, day, day.isDaylight(date, hour.uvIndex > 0), this, fahrenheit);
+    }
+}

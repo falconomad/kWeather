@@ -1,0 +1,55 @@
+name: iPhone app
+
+on:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the older build pointless, and Mac minutes are expensive.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build app and widgets
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # iPhone Duo needs the iOS 27.1 SDK. See ios/kWeather/Views/Fold.swift.
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Get the Metal compiler if it is missing
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      # The kWeather scheme builds kWeatherWidgets too, because the app contains it.
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project kWeather.xcodeproj \
+            -scheme kWeather \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E '(error|warning|note):|^\*\*|^The following|^\t' || {
+              tail -n 80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+
+      - name: Check that the widgets are inside the app
+        run: test -x "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/kWeather.app/PlugIns/kWeatherWidgets.appex/kWeatherWidgets"

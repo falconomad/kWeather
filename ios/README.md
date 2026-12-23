@@ -57,5 +57,8 @@ Choose the iPhone Duo simulator (iOS 27.1 or later) and use its hinge controls.
 - On a table: the fold is a waterline. Closing is a sunset, opening a sunrise.
 - `ObjectMotion.rollIn` holds the speed of the entrance, `HingeFeed.openness` the hinge angles.
 
+## Automatic build
+GitHub builds the app and its widgets for the simulator, without signing, on every pull request and every change on `main` that touches this folder. See `.github/workflows/ios.yml`. It shows compile errors, but not how anything looks or moves.
+
 ## Not built yet
-WeatherKit, widgets, severe weather alerts, sound.
+WeatherKit, severe weather alerts.

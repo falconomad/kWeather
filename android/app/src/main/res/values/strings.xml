@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">[k]Weather</string>
+    <string name="widget_settings">Widget</string>
+    <string name="widget_now">Now</string>
+    <string name="widget_now_text">The weather in person.</string>
+    <string name="widget_hours">Next hours</string>
+    <string name="widget_hours_text">How the next twelve hours will go.</string>
+    <string name="widget_rain">Umbrella</string>
+    <string name="widget_rain_text">When rain or snow starts and stops.</string>
+    <string name="widget_measure">One measure</string>
+    <string name="widget_measure_text">Wind, UV, humidity, visibility, pressure, or sun and moon.</string>
+    <string name="widget_pair">Now and tomorrow</string>
+    <string name="widget_pair_text">Add it twice, side by side: one for now, one for tomorrow.</string>
+</resources>

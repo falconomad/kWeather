@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Twenty seconds: a tiny sway of two seconds, then only a blink now and then. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/cast_snow_base" android:duration="156" />
+    <item android:drawable="@drawable/cast_snow_right1" android:duration="144" />
+    <item android:drawable="@drawable/cast_snow_right2" android:duration="145" />
+    <item android:drawable="@drawable/cast_snow_right3" android:duration="292" />
+    <item android:drawable="@drawable/cast_snow_right2" android:duration="117" />
+    <item android:drawable="@drawable/cast_snow_right1" android:duration="96" />
+    <item android:drawable="@drawable/cast_snow_base" android:duration="96" />
+    <item android:drawable="@drawable/cast_snow_left1" android:duration="117" />
+    <item android:drawable="@drawable/cast_snow_left2" android:duration="369" />
+    <item android:drawable="@drawable/cast_snow_left1" android:duration="242" />
+    <item android:drawable="@drawable/cast_snow_base" android:duration="228" />
+    <item android:drawable="@drawable/cast_snow_base" android:duration="13300" />
+    <item android:drawable="@drawable/cast_snow_half" android:duration="120" />
+    <item android:drawable="@drawable/cast_snow_shut" android:duration="750" />
+    <item android:drawable="@drawable/cast_snow_half" android:duration="120" />
+    <item android:drawable="@drawable/cast_snow_base" android:duration="3710" />
+</animation-list>

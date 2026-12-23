@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/first_sky</item>
+        <item name="android:colorAccent">#2B92FF</item>
+    </style>
+
+    <!-- The character of a widget: a progress bar without any of its usual looks. -->
+    <style name="Character" parent="android:Widget.Material.ProgressBar">
+        <item name="android:indeterminate">true</item>
+        <item name="android:indeterminateOnly">true</item>
+        <item name="android:indeterminateTint">@null</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:maxWidth">2000dp</item>
+        <item name="android:maxHeight">2000dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+</resources>
