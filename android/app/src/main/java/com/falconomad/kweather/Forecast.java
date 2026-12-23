@@ -77,6 +77,15 @@ final class Forecast {
         return 0;
     }
 
+    /** When rain or snow starts or stops, from one value a minute. */
+    static String nextHourText(double[] v, String word) {
+        if (v.length == 0) return "";
+        boolean isWet = v[0] > 0.1;
+        for (int i = 1; i < v.length; i++)
+            if (v[i] > 0.1 != isWet) return word + (isWet ? " stops" : " starts") + " in about " + i + (i == 1 ? " minute" : " minutes");
+        return word + " for the next hour";
+    }
+
     /** When the current condition ends, if that is within the next 12 hours. Otherwise 0. */
     double conditionEnds(double date) {
         if (hours.isEmpty()) return 0;

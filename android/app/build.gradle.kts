@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
 }
 
-// No other libraries: everything is made with what Android itself offers.
+// No other libraries in the app: everything is made with what Android itself offers.
 android {
     namespace = "com.falconomad.kweather"
     compileSdk = 36
@@ -32,4 +32,10 @@ android {
     androidResources {
         localeFilters += "en"
     }
+}
+
+// Only for the tests, never part of the app. On a computer Android's own JSON classes are empty shells.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
 }

@@ -181,12 +181,7 @@ final class DaysView extends LinearLayout {
             title.setColor(ink);
             small.setColor(ink);
             bar.setColor(Sky.fade(ink, 0.85f));
-            text = v.length == 0 ? "" : word + " for the next hour";
-            boolean isWet = v.length > 0 && v[0] > 0.1;
-            for (int i = 0; i < v.length; i++) {
-                if (isWet && v[i] <= 0.1) { text = word + " stops in about " + i + " minutes"; break; }
-                if (!isWet && v[i] > 0.1) { text = word + " starts in about " + i + " minutes"; break; }
-            }
+            text = Forecast.nextHourText(v, word);
             setContentDescription(text);
             invalidate();
         }

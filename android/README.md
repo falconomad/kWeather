@@ -26,6 +26,10 @@ Code is in `app/src/main/java/com/falconomad/kweather`.
 
 The shaders are translated from the iPhone app's Metal files. If a character changes there, translate them again instead of editing them here.
 
+## Tests
+
+`./gradlew testDebugUnitTest` checks the forecast and the rain timing. The iPhone app has the same cases: change both together.
+
 ## Weather data
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). The free service is for non-commercial use: no ads, no subscriptions.
