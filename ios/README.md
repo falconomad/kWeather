@@ -20,6 +20,9 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - `Shared/Weather.swift`: `WeatherSource` is the one protocol WeatherKit has to conform to.
 - Places, then "Meet the characters", shows all twelve forms.
 
+## Tests
+`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for that. The tests build their replies in `ForecastTests/SampleReply.swift` and never go online.
+
 ## Widgets
 `kWeatherWidgets` is a second target. `Shared` belongs to both.
 - Now (small, medium, large, tall), Next hours, Umbrella, One measure, Now and tomorrow (a pair for iPhone Duo), Lock Screen.

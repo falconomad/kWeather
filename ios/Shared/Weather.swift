@@ -135,6 +135,24 @@ struct Forecast: Sendable {
         max(0, days.lastIndex { $0.start <= date } ?? 0)
     }
 
+    /// The rest of the next hour. The forecast may be a few minutes old, so what has already passed is left out.
+    func comingMinutes(at now: Date) -> [Double] {
+        Array(nextHour.dropFirst(max(0, Int(now.timeIntervalSince(nextHourStart) / 60))))
+    }
+
+    /// When rain or snow starts or stops within the next hour. Nothing if it stays dry or is unknown.
+    func nextHourSummary(at now: Date) -> String? {
+        let v = comingMinutes(at: now)
+        guard let first = v.first, v.contains(where: { $0 > 0.1 }) else { return nil }
+        let word = (hour(at: now)?.temperature ?? 5) <= 1 ? "Snow" : "Rain"
+        func inMinutes(_ n: Int) -> String { "in about \(n) minute\(n == 1 ? "" : "s")" }
+        if first > 0.1 {
+            if let end = v.firstIndex(where: { $0 <= 0.1 }) { return "\(word) stops \(inMinutes(end))" }
+            return "\(word) for the next hour"
+        }
+        return "\(word) starts \(inMinutes(v.firstIndex { $0 > 0.1 } ?? 0))"
+    }
+
     /// When the current condition ends, if that is within the next 12 hours.
     func conditionEnds(after date: Date) -> Date? {
         guard let first = hours.first else { return nil }
