@@ -232,6 +232,8 @@ struct ObjectMotion {
         }
         if morph < 1 {
             morph = input.calm ? 1 : min(1, morph + dt / 0.85)
+            // The old form is gone. Otherwise the light of a sun that left long ago would still be drawn.
+            if morph == 1 { from = to }
         } else if input.form != to {
             from = to; to = input.form; morph = 0
             kickSpeed += 1.2
@@ -259,6 +261,8 @@ struct ObjectMotion {
         let cruise = input.calm ? 0 : to == .pinwheel ? input.windSpeed * 0.085 : 0.12
         spinSpeed += (cruise - spinSpeed) * near(0.9)
         spin += spinSpeed * dt
+        // Small numbers stay exact on the graphics chip. After six turns the wheel looks the same.
+        if spin > 12 * .pi { spin -= 12 * .pi }
         press += (pressTarget - press) * near(12)
 
         bolt *= exp(-dt * 4)

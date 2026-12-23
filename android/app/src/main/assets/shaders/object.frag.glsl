@@ -440,7 +440,13 @@ float scene(int i, vec3 p) {
         vec3 shift = vec3(U[10].xy, 0.0);
         float d = i == 1 ? sun(p, true) : moon(p - vec3(0.36, 0.34, -0.50) - shift, 0.72);
         vec4 behind = C;
-        float e = cloud(p - vec3(-0.06, -0.22, 0.20), i == 1 ? mix(0.70, 0.96, cover) : 0.92);
+        vec3 q = p - vec3(-0.06, -0.22, 0.20);
+        float s = i == 1 ? mix(0.70, 0.96, cover) : 0.92;
+        // The cloud is certainly further away than this box around it. Then it needn't be measured.
+        vec3 g = q / s;
+        g.x -= U[2].z * (g.y * 0.30 + 0.05 * sin(time() * 2.4));
+        if ((0.8 * length(max(abs(g - vec3(0.045, 0.08, 0.085)) - vec3(1.03, 0.54, 0.52), 0.0)) - 0.14) * s > d + 0.004) return d;
+        float e = cloud(q, s);
         vec4 front = C;
         C = behind;
         return add(d, e, front, 0.004);

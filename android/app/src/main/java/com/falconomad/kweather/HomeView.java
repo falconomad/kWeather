@@ -39,7 +39,7 @@ final class HomeView extends FrameLayout implements Choreographer.FrameCallback 
     private LinearLayout waiting;
     private boolean isAwake, isCovered;
     private boolean calm;
-    private long lastFrame, lastStage;
+    private long lastPlay, lastStage, lastGlass;
     private int top, bottom, left, right;
 
     HomeView(Context c, Host host) {
@@ -397,28 +397,26 @@ final class HomeView extends FrameLayout implements Choreographer.FrameCallback 
         boolean should = isAwake && !isCovered;
         if (should == runs) return;
         runs = should;
-        lastFrame = 0;
+        lastStage = 0;
         if (should) Choreographer.getInstance().postFrameCallback(this);
         else { Choreographer.getInstance().removeFrameCallback(this); stage.sleep(); }
     }
 
     @Override public void doFrame(long time) {
         if (!runs) return;
-        // At rest there is a pause between two pictures. So the phone sleeps in between, and fast screens may slow down.
-        int rate = model.isPlaying || glass.isAwake() ? 60 : stage.rate();
-        if (rate < 60) Choreographer.getInstance().postFrameCallbackDelayed(this, 1000 / rate - 14);
-        else Choreographer.getInstance().postFrameCallback(this);
-        if (lastFrame == 0) { lastFrame = lastStage = time - 16_666_667; }
-        double dt = (time - lastFrame) / 1e9;
+        if (lastStage == 0) lastPlay = lastStage = lastGlass = time - 33_333_333;
         // The day plays with 60 pictures a second, also on screens that could show more.
-        if (model.isPlaying && dt > 1 / 60.0 - 0.004) model.playOn(dt);
-        if (dt > 1 / 60.0 - 0.004) lastFrame = time;
-        // Screens with 90 or 120 pictures a second don't need that many of these.
-        double since = (time - lastStage) / 1e9;
-        if (since < 1.0 / (glass.isAwake() ? 60 : stage.rate()) - 0.004) return;
-        lastStage = time;
-        stage.step(Math.min(0.05, since));
-        if (glass.isAwake()) glass.step(Math.min(0.05, since));
+        if (!model.isPlaying) lastPlay = time;
+        else if (Pace.isDue(time, lastPlay, 60)) { double dt = (time - lastPlay) / 1e9; lastPlay = time; model.playOn(dt); }
+        if (Pace.isDue(time, lastStage, stage.rate())) { double dt = (time - lastStage) / 1e9; lastStage = time; stage.step(Math.min(0.05, dt)); }
+        // The drops have a pace of their own, so that everything else needn't hurry along with them.
+        if (stage.glassRate() == 0) lastGlass = time;
+        else if (Pace.isDue(time, lastGlass, stage.glassRate())) { double dt = (time - lastGlass) / 1e9; lastGlass = time; glass.step(Math.min(0.05, dt)); }
         if (layout != null && isStanding(getWidth(), getHeight()) != (layout == Stage.Layout.LAKE)) { builtWidth = 0; requestLayout(); }
+        // Until the first of them is due again there is a pause. So the phone sleeps in between, and fast screens may slow down.
+        long now = System.nanoTime(), pause = Pace.pause(now, lastStage, stage.rate());
+        if (model.isPlaying) pause = Math.min(pause, Pace.pause(now, lastPlay, 60));
+        if (stage.glassRate() > 0) pause = Math.min(pause, Pace.pause(now, lastGlass, stage.glassRate()));
+        Choreographer.getInstance().postFrameCallbackDelayed(this, pause);
     }
 }

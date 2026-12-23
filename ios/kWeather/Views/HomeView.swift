@@ -62,6 +62,8 @@ struct HomeView: View {
         .fontDesign(.rounded)
         .preferredColorScheme(sky.isBright ? .light : .dark)
         .sheet(isPresented: $showsPlaces) { PlacesView(sky: sky) }
+        // Behind the list of places nobody sees the day play, and it would hold up the sheet.
+        .onChange(of: showsPlaces) { _, isShown in if isShown { model.stop() } }
         .onChange(of: guest, initial: true) { old, new in greet(old, new) }
         .onChange(of: phase) { _, now in
             if now == .active {

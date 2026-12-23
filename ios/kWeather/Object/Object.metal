@@ -417,7 +417,13 @@ struct Shape {
             float3 shift = float3(u.light.xy, 0.0f);
             float d = i == 1 ? sun(p, true) : moon(p - float3(0.36f, 0.34f, -0.50f) - shift, 0.72f);
             float4 behind = C;
-            float e = cloud(p - float3(-0.06f, -0.22f, 0.20f), i == 1 ? mix(0.70f, 0.96f, cover) : 0.92f);
+            float3 q = p - float3(-0.06f, -0.22f, 0.20f);
+            float s = i == 1 ? mix(0.70f, 0.96f, cover) : 0.92f;
+            // The cloud is certainly further away than this box around it. Then it needn't be measured.
+            float3 g = q / s;
+            g.x -= u.air.z * (g.y * 0.30f + 0.05f * sin(time() * 2.4f));
+            if ((0.8f * length(max(abs(g - float3(0.045f, 0.08f, 0.085f)) - float3(1.03f, 0.54f, 0.52f), float3(0.0f))) - 0.14f) * s > d + 0.004f) return d;
+            float e = cloud(q, s);
             float4 front = C;
             C = behind;
             return add(d, e, front, 0.004f);
@@ -544,6 +550,26 @@ static float4 reach(int form, Shape s) {
     if (form == 10) return float4(0.0f, 0.0f, 0.78f + 0.1f * kick, 1.05f + 0.2f * kick);
     if (form == 11) return float4(0.0f, 0.0f, 1.04f + 0.1f * kick, 1.04f + 0.2f * kick);
     if (form == 5) return float4(0.0f, 0.02f, 1.05f + 0.1f * kick, 1.25f + 0.2f * kick);
+    // The sun may be held anywhere behind the cloud. Wind bends the cloud, and carries the drops far to the side.
+    float wind = abs(s.u.air.z);
+    if (form == 1 || form == 9) {
+        float2 low = float2(-1.17f - 0.17f * wind - 0.06f * kick, -0.82f - 0.20f * kick), high = float2(1.17f + 0.17f * wind + 0.06f * kick, 0.90f);
+        float3 c = s.sunSeen(true);
+        float size = s.sunSize(true) * (1.84f + 0.16f * s.u.mood.x + 0.46f * kick);
+        if (form == 9) {
+            c = float3(0.36f, 0.34f, -0.50f) + float3(s.u.light.xy, 0.0f);
+            c.yz = s.turn(c.yz, -s.u.pose.w);
+            c.xz = s.turn(c.xz, -s.u.pose.z);
+            size = 0.53f;
+        }
+        // What is nearer looks larger, and a squeeze makes everything wider.
+        float near = 5.4f / (5.4f - c.z) * (1.0f + 0.12f * kick);
+        low = min(low, c.xy * near - size * near - 0.02f);
+        high = max(high, c.xy * near + size * near + 0.02f);
+        return float4((low + high) * 0.5f, (high - low) * 0.5f);
+    }
+    if ((form == 3 || form == 4) && wind < 1.05f) return float4(0.0f, -0.08f, 1.24f + 0.06f * kick + 0.45f * max(wind - 0.6f, 0.0f), 1.24f + 0.08f * kick);
+    if (form == 6) return float4(0.0f, -0.08f, 1.09f + 0.08f * kick, 1.32f + 0.12f * kick);
     return all;
 }
 

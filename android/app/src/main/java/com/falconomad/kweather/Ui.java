@@ -81,7 +81,8 @@ final class Ui {
             if (t.equals(text)) return this;
             text = t;
             setContentDescription(t);
-            requestLayout();
+            // While the day plays the time changes with every picture, but rarely its width. Only that concerns the rest of the screen.
+            if (getLayoutParams() == null || (getLayoutParams().width != android.view.ViewGroup.LayoutParams.MATCH_PARENT && wanted() != asked)) requestLayout();
             invalidate();
             return this;
         }
@@ -91,9 +92,15 @@ final class Ui {
             return this;
         }
 
-        @Override protected void onMeasure(int w, int h) {
+        private int asked = -1;
+        private int wanted() {
             paint.setTextSize(size);
-            setMeasuredDimension(resolveSize((int) Math.ceil(paint.measureText(text) + sides * 2), w), resolveSize((int) height, h));
+            return (int) Math.ceil(paint.measureText(text) + sides * 2);
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            asked = wanted();
+            setMeasuredDimension(resolveSize(asked, w), resolveSize((int) height, h));
         }
 
         @Override protected void onDraw(Canvas canvas) {

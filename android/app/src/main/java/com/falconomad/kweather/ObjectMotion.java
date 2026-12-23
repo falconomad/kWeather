@@ -154,6 +154,8 @@ final class ObjectMotion {
         }
         if (morph < 1) {
             morph = input.calm ? 1 : Math.min(1, morph + dt / 0.85);
+            // The old form is gone. Otherwise the light of a sun that left long ago would still be drawn.
+            if (morph == 1) from = to;
         } else if (input.form != to) {
             from = to;
             to = input.form;

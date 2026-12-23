@@ -21,7 +21,7 @@ final class ReadingView extends LinearLayout {
     private final Ui.Line time, quip, facts;
     private final Number number;
     private final Dots dots;
-    private int glassColor;
+    private int glassColor, playIcon, playInk;
 
     ReadingView(Context c) {
         super(c);
@@ -62,12 +62,17 @@ final class ReadingView extends LinearLayout {
         Metric m = model.metric;
         Sky sky = r.sky;
         int ink = sky.ink();
-        play.setImageResource(model.isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
-        play.setContentDescription(model.isPlaying ? "Pause" : "Play the day");
-        play.setColorFilter(ink);
-        boolean isNow = model.isNow();
-        if (glassColor != sky.glass() || play.getBackground() == null) { glassColor = sky.glass(); play.setBackground(Ui.capsule(glassColor)); }
-        time.setBackground(isNow ? null : Ui.capsule(glassColor));
+        // This is called for every picture while the day plays. So only what has changed is set again.
+        int icon = model.isPlaying ? R.drawable.ic_pause : R.drawable.ic_play;
+        if (icon != playIcon) {
+            playIcon = icon;
+            play.setImageResource(icon);
+            play.setContentDescription(model.isPlaying ? "Pause" : "Play the day");
+        }
+        if (ink != playInk) play.setColorFilter(playInk = ink);
+        boolean isNow = model.isNow(), isNewGlass = glassColor != sky.glass() || play.getBackground() == null;
+        if (isNewGlass) { glassColor = sky.glass(); play.setBackground(Ui.capsule(glassColor)); }
+        if (isNewGlass || isNow != (time.getBackground() == null)) time.setBackground(isNow ? null : Ui.capsule(glassColor));
         time.color(ink);
         time.setAlpha(isNow ? 0.6f : 1);
         time.text(label(r));
@@ -199,6 +204,7 @@ final class ReadingView extends LinearLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int count, chosen;
         private float shown;
+        private long lastDraw;
 
         Dots(Context c) { super(c); }
 
@@ -214,7 +220,10 @@ final class ReadingView extends LinearLayout {
 
         @Override protected void onDraw(Canvas canvas) {
             if (count < 2) return;
-            shown += (chosen - shown) * 0.25f;
+            // The same speed on every screen, whether it shows 60 or 120 pictures a second.
+            long now = android.os.SystemClock.uptimeMillis();
+            shown += (chosen - shown) * (float) (1 - Math.exp(-Math.min(50, now - lastDraw) * 0.0173));
+            lastDraw = now;
             if (Math.abs(chosen - shown) < 0.01f) shown = chosen; else postInvalidateOnAnimation();
             float d = Ui.density(getContext()), x = (getWidth() - (count * 6 + 10 + (count - 1) * 6) * d) / 2, y = getHeight() / 2f;
             int ink = paint.getColor();
