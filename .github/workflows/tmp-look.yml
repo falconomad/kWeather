@@ -30,5 +30,11 @@ jobs:
           SIMCTL_CHILD_PAGE=widgets xcrun simctl launch $ID com.falconomad.kweather; sleep 6
           xcrun simctl io $ID recordVideo --codec h264 $RUNNER_TEMP/o/widgets.mov & P=$!; sleep 24; kill -INT $P; wait $P || true
           xcrun simctl io $ID screenshot $RUNNER_TEMP/o/widgets.png
-      - uses: actions/upload-artifact@v7
-        with: { name: look, path: "${{ runner.temp }}/o", retention-days: 1 }
+      - name: Show
+        run: |
+          which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg >/dev/null 2>&1
+          cd $RUNNER_TEMP/o
+          sips -Z 1400 -s format jpeg -s formatOptions 60 days.png --out days.jpg >/dev/null
+          sips -Z 1700 -s format jpeg -s formatOptions 70 widgets.png --out widgets.jpg >/dev/null
+          ffmpeg -loglevel error -ss 2 -i widgets.mov -t 21 -vf "scale=560:-2,fps=30" -c:v libx264 -crf 27 -preset slow -an w.mp4
+          for f in days.jpg widgets.jpg w.mp4; do echo "FILE $f"; base64 -i $f | fold -w 4000 | sed 's/^/DATA /'; done
