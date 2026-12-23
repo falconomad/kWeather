@@ -1,0 +1,160 @@
+import Foundation
+
+/// The weather in one word. Every source maps its own codes to these.
+enum Condition: String, Codable, CaseIterable, Sendable {
+    case clear, partly, cloudy, rain, storm, snow, wind, fog
+
+    func title(isDay: Bool) -> String {
+        switch self {
+        case .clear: return isDay ? "Clear" : "Clear night"
+        case .partly: return "Partly cloudy"
+        case .cloudy: return "Cloudy"
+        case .rain: return "Rain"
+        case .storm: return "Thunderstorm"
+        case .snow: return "Snow"
+        case .wind: return "Windy"
+        case .fog: return "Fog"
+        }
+    }
+
+    func form(isDay: Bool) -> Form {
+        switch self {
+        case .clear: return isDay ? .sun : .moon
+        case .partly: return isDay ? .sunCloud : .moonCloud
+        case .cloudy: return .cloud
+        case .rain: return .rain
+        case .storm: return .storm
+        case .snow: return .snowflake
+        case .wind: return .pinwheel
+        case .fog: return .fog
+        }
+    }
+
+}
+
+/// The shapes the object can take. The raw value is the scene number in Object.metal.
+enum Form: Int, CaseIterable, Identifiable, Sendable {
+    case sun, sunCloud, cloud, rain, storm, snowflake, pinwheel, fog, moon, moonCloud, drop, dial
+    var id: Int { rawValue }
+
+    /// Name of the small picture in the asset catalogue, after "Icon".
+    var assetName: String { "\(self)".prefix(1).uppercased() + "\(self)".dropFirst() }
+
+    var title: String {
+        switch self {
+        case .sun: return "Sun"
+        case .sunCloud: return "Sun and cloud"
+        case .cloud: return "Cloud"
+        case .rain: return "Rain"
+        case .storm: return "Storm"
+        case .snowflake: return "Snow"
+        case .pinwheel: return "Wind"
+        case .fog: return "Fog"
+        case .moon: return "Moon"
+        case .moonCloud: return "Moon and cloud"
+        case .drop: return "Humidity"
+        case .dial: return "Pressure"
+        }
+    }
+}
+
+struct HourWeather: Sendable, Equatable {
+    var date: Date
+    var temperature: Double      // °C
+    var feelsLike: Double        // °C
+    var dewPoint: Double         // °C
+    var humidity: Double         // 0...1
+    var precipitation: Double    // mm per hour
+    var chance: Double           // 0...1
+    var cloudCover: Double       // 0...1
+    var visibility: Double       // km
+    var pressure: Double         // hPa
+    var windSpeed: Double        // km/h
+    var windGust: Double         // km/h
+    var windDirection: Double    // degrees, where the wind comes from
+    var uvIndex: Double
+    var condition: Condition
+
+    /// Numbers glide between hours. The condition changes on the hour.
+    func blended(with next: HourWeather, _ t: Double) -> HourWeather {
+        func mix(_ key: KeyPath<HourWeather, Double>) -> Double {
+            self[keyPath: key] + (next[keyPath: key] - self[keyPath: key]) * t
+        }
+        return HourWeather(
+            date: date.addingTimeInterval(next.date.timeIntervalSince(date) * t),
+            temperature: mix(\.temperature), feelsLike: mix(\.feelsLike), dewPoint: mix(\.dewPoint),
+            humidity: mix(\.humidity), precipitation: mix(\.precipitation), chance: mix(\.chance),
+            cloudCover: mix(\.cloudCover), visibility: mix(\.visibility), pressure: mix(\.pressure),
+            windSpeed: mix(\.windSpeed), windGust: mix(\.windGust), windDirection: windDirection,
+            uvIndex: mix(\.uvIndex), condition: condition)
+    }
+}
+
+struct DayWeather: Sendable, Equatable, Identifiable {
+    var start: Date
+    var low: Double
+    var high: Double
+    var condition: Condition
+    var chance: Double
+    var precipitation: Double
+    var maxUV: Double
+    /// Missing in polar summer and winter.
+    var sunrise: Date?
+    var sunset: Date?
+    var id: Date { start }
+
+    /// Whether a moment on this day is in daylight. Without a sunrise, the caller's guess decides.
+    func isDaylight(_ date: Date, fallback: Bool) -> Bool {
+        guard let sunrise, let sunset else { return fallback }
+        return date >= sunrise && date < sunset
+    }
+}
+
+struct Forecast: Sendable {
+    var timeZone: TimeZone
+    var hours: [HourWeather]
+    var days: [DayWeather]
+    /// Rain or snow in mm per hour for the next 60 minutes, one value a minute. Empty if unknown.
+    var nextHour: [Double]
+    var nextHourStart = Date.now
+    var fetched: Date
+    var sourceName: String
+    var sourceURL: URL
+
+    func hour(at date: Date) -> HourWeather? {
+        guard let first = hours.first, let last = hours.last else { return nil }
+        if date <= first.date { return first }
+        if date >= last.date { return last }
+        // Hours are evenly spaced, so jump straight to the right one.
+        let position = date.timeIntervalSince(first.date) / 3600
+        let i = min(max(Int(position), 0), hours.count - 2)
+        return hours[i].blended(with: hours[i + 1], position - Double(i))
+    }
+
+    func dayIndex(for date: Date) -> Int {
+        max(0, days.lastIndex { $0.start <= date } ?? 0)
+    }
+
+    /// When the current condition ends, if that is within the next 12 hours.
+    func conditionEnds(after date: Date) -> Date? {
+        guard let first = hours.first else { return nil }
+        let i = Int(date.timeIntervalSince(first.date) / 3600)
+        guard hours.indices.contains(i) else { return nil }
+        let now = hours[i].condition
+        return hours[i...].prefix(13).first { $0.condition != now }?.date
+    }
+}
+
+struct Place: Codable, Hashable, Identifiable, Sendable {
+    var name: String
+    var detail: String
+    var latitude: Double
+    var longitude: Double
+    var isCurrent = false
+    var id: String { isCurrent ? "current" : String(format: "%.2f,%.2f", latitude, longitude) }
+}
+
+/// Anything that can deliver a forecast. WeatherKit will be a second type that conforms to this.
+protocol WeatherSource: Sendable {
+    func forecast(latitude: Double, longitude: Double) async throws -> Forecast
+}

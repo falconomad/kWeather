@@ -1,0 +1,66 @@
+import Foundation
+
+/// Every widget answers one question. These are the answers in words.
+extension Reading {
+    /// When it gets wet or dry, in a word or two and a line below.
+    var umbrella: (big: String, small: String, isWet: Bool) {
+        let word = hour.condition == .snow || hour.temperature < 1 ? "Snow" : "Rain"
+        // The next hour, minute by minute.
+        let gone = max(0, Int(hour.date.timeIntervalSince(forecast.nextHourStart) / 60)), minutes = Array(forecast.nextHour.dropFirst(gone))
+        let wet = (minutes.first ?? hour.precipitation) > 0.1
+        if wet {
+            if let end = minutes.firstIndex(where: { $0 <= 0.1 }) { return ("\(max(1, end)) min", "\(word) stops", true) }
+            guard let end = forecast.hours.first(where: { $0.date > hour.date && $0.precipitation <= 0.1 }) else { return (word, "All day", true) }
+            return (time(end.date), "\(word) stops", true)
+        }
+        if let start = minutes.firstIndex(where: { $0 > 0.1 }), start > 0 { return ("\(start) min", "\(word) starts", true) }
+        let next = forecast.hours.first { $0.date > hour.date && $0.date < hour.date + 86_400 && $0.precipitation > 0.1 && $0.chance >= 0.3 }
+        guard let next else { return ("Dry", "For 24 hours", false) }
+        return (time(next.date), "\(next.temperature < 1 ? "Snow" : "Rain") starts", false)
+    }
+
+    /// The hours from now on, for curves and bars.
+    func ahead(_ count: Int) -> [HourWeather] {
+        (0..<count).compactMap { forecast.hour(at: hour.date + Double($0) * 3600) }
+    }
+
+    /// The next hours on the hour. It is 16:29, so the first is 17:00.
+    func nextFullHours(_ count: Int) -> [HourWeather] { Array(forecast.hours.lazy.filter { $0.date > hour.date }.prefix(count)) }
+
+    /// How the shown day goes: morning, noon, afternoon and evening.
+    var throughTheDay: [HourWeather] { [9, 12, 15, 18].compactMap { forecast.hour(at: day.start + $0 * 3600) } }
+
+    func isDaylight(_ hour: HourWeather) -> Bool {
+        let i = forecast.dayIndex(for: hour.date)
+        return forecast.days.indices.contains(i) ? forecast.days[i].isDaylight(hour.date, fallback: hour.uvIndex > 0) : isDay
+    }
+
+    func clockLabel(_ date: Date) -> String {
+        var style = Date.FormatStyle().hour()
+        style.timeZone = forecast.timeZone
+        return date.formatted(style)
+    }
+
+    func dayName(_ day: DayWeather) -> String {
+        if day.start == self.day.start { return "Today" }
+        var style = Date.FormatStyle().weekday(.abbreviated)
+        style.timeZone = forecast.timeZone
+        return day.start.formatted(style)
+    }
+}
+
+extension Metric {
+    /// For the Lock Screen, where iOS draws in one colour.
+    func symbol(_ r: Reading) -> String {
+        switch r.hour.condition {
+        case .clear: return r.isDay ? "sun.max.fill" : "moon.fill"
+        case .partly: return r.isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        case .cloudy: return "cloud.fill"
+        case .rain: return "cloud.rain.fill"
+        case .storm: return "cloud.bolt.rain.fill"
+        case .snow: return "snowflake"
+        case .wind: return "wind"
+        case .fog: return "cloud.fog.fill"
+        }
+    }
+}

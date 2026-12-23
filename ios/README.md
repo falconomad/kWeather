@@ -1,0 +1,58 @@
+# [k]Weather
+
+A weather app where one 3D object becomes the weather. iPhone, iOS 18 or later. Build with Xcode 27.1 or later for iPhone Duo (`Views/Fold.swift` says how to build without it).
+
+## Run it on your iPhone
+1. Open `kWeather.xcodeproj`.
+2. Click the blue project icon, then the kWeather target, then Signing & Capabilities. Choose your Apple ID under Team. If Xcode says the bundle identifier is taken, change it slightly.
+3. Connect the iPhone, choose it at the top of the window and press Run (Cmd R).
+4. The first time, turn on Developer Mode on the iPhone (Settings, Privacy & Security) and trust your Apple ID (Settings, General, VPN & Device Management).
+
+With a free Apple ID the app stops opening after 7 days. Press Run again to renew it.
+
+## Where things are
+- `Object/Object.metal`: every shape, colour and light. No images are used.
+- `Object/Glass.metal`, `Object/GlassView.swift`: water drops on the screen. They sleep until the rain cloud is tapped or flicked.
+- `Object/LightModel.swift`: where the sun is, for the shadow of the big number. The light on the screen itself is `lightField` in `Object.metal`.
+- `Object/Tilt.swift`: which way is down. Rain slants and drops run that way.
+- `Object/ObjectMotion.swift`: springs, spin and melting between forms.
+- `Shared/OpenMeteoSource.swift`: live weather for testing. Its free tier is non-commercial, so replace it with WeatherKit before release.
+- `Shared/Weather.swift`: `WeatherSource` is the one protocol WeatherKit has to conform to.
+- Places, then "Meet the characters", shows all twelve forms.
+
+## Widgets
+`kWeatherWidgets` is a second target. `Shared` belongs to both.
+- Now (small, medium, large, tall), Next hours, Umbrella, One measure, Now and tomorrow (a pair for iPhone Duo), Lock Screen.
+- `LiveCharacter.swift` explains how they move: clocks with special fonts work as shutters. Once in 20 seconds the one still picture sways by a degree, and every 10 seconds a small picture of the eyes blinks. Only public features are used. iOS stops a widget at 30 MB, so keep the pictures few. The characters hold still in Low Power Mode, with Reduce Motion, on the dimmed Always-On screen, and when Animate is off in the settings of the widget.
+- The pictures in `Characters.xcassets` are made from `Object.metal`. If a character changes there, they must be made again.
+- App and widgets share places and unit through the App Group in `Support/kWeather.entitlements`. If you change the bundle identifier, change it there too.
+
+## Sounds
+`Services/SoundBox.swift`. All sounds are generated, so there are no licences to clear. Places has a switch for sounds, and one for silent mode.
+`playScene` plays the weather of a character once when it appears: at launch, in another city, behind another tab, in "Meet the characters", and after ten minutes away.
+
+## Smooth scrolling
+- The light (`lightFragment`) fills the screen at 1.5 pixels per point. The object (`objectFragment`) has its own sharp view inside the scrolling page, so the system moves it.
+- `StageView.draw` holds the object still while the page scrolls if one picture of it takes more than 4 ms.
+- Stars, rain and snow are in `Sky.metal`.
+
+## Battery and speed
+- Nobody has touched the app for 45 seconds: 20 pictures a second instead of 30, and 30 instead of 60 for rain and wind.
+- Widgets ask for weather every 30 minutes, at night every 60, and share one request.
+- The object is drawn 30 times a second at rest and 60 while it moves, the light only 10 times unless it moves. Empty layers are switched off.
+- `StageView.adapt` lowers the sharpness only if pictures nearly miss their turn many times in a row, and raises it again.
+- `DetailSections` is `Equatable`, `SunShadow` alone follows the light: scrubbing and dragging redraw only what changes.
+- `WeatherCache` is shared by app and widgets. Location is asked for at most every ten minutes. Everything stops when the app isn't in front.
+
+## What it says
+`Shared/Talk.swift` holds the playful lines, by weather, warmth and time of day.
+
+## iPhone Duo
+Choose the iPhone Duo simulator (iOS 27.1 or later) and use its hinge controls.
+- One stage (`StageLayer`) lies behind the whole main screen and stays alive when the phone folds. `StageView.noticeNewScreen` sees the change and lets the object roll in from the fold or the left border.
+- Open: object left, numbers right, all tabs along the bottom of the whole screen.
+- On a table: the fold is a waterline. Closing is a sunset, opening a sunrise.
+- `ObjectMotion.rollIn` holds the speed of the entrance, `HingeFeed.openness` the hinge angles.
+
+## Not built yet
+WeatherKit, widgets, severe weather alerts, sound.
