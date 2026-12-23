@@ -43,6 +43,12 @@ final class Reading {
     String weekday(double date) { return format(date, "EEEE"); }
     String shortWeekday(double date) { return format(date, "EEE"); }
 
+    /** The day whose sunrise and sunset matter: the shown one, and once the sun is down the next one. */
+    Forecast.Day sunDay() {
+        if (day.sunset != 0 && day.sunset <= hour.date) for (Forecast.Day d : forecast.days) if (d.start > day.start) return d;
+        return day;
+    }
+
     /** The hours from now on, for curves and bars. */
     List<Forecast.Hour> ahead(int count) {
         List<Forecast.Hour> list = new ArrayList<>();

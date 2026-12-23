@@ -144,6 +144,12 @@ public class OpenMeteoTest {
 
     // Sunrise and sunset
 
+    @Test public void onceTheSunIsDownTheNextDayCounts() throws Exception {
+        Forecast f = read(reply(), moment("12:00"));
+        for (String time : new String[] {"03:00", "12:00", "17:59"}) assertEquals(f.days.get(0), f.reading(moment(time), false).sunDay());
+        for (String time : new String[] {"18:00", "23:30"}) assertEquals(f.days.get(1), f.reading(moment(time), false).sunDay());
+    }
+
     /** In June the sun sets in Reykjavik after midnight. */
     @Test public void sunsetAfterMidnightStillEndsTheDayBefore() throws Exception {
         double midnight = moment("2026-06-18T00:00", "Atlantic/Reykjavik");

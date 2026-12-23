@@ -30,6 +30,10 @@ final class WidgetArt {
     Cast cast = Cast.CLOUD;
     /** Where the character belongs, in points. */
     final RectF spot = new RectF();
+    /** The free space around it, in points. No words stand there. */
+    final RectF room = new RectF();
+    /** The layout with the snow or rain that comes down there. 0 when it is dry. */
+    int fall;
     String description = "";
     private final float w, h, scale;
     private Sky sky = Sky.WAITING;
@@ -73,6 +77,7 @@ final class WidgetArt {
         ink = sky.ink();
         cast = Cast.of(r, kind == Kind.RAIN ? Metric.WEATHER : metric);
         description = metric.title + ": " + metric.value(r) + (metric.unit == null ? "" : " " + metric.unit) + ". " + metric.headline(r);
+        fall = metric == Metric.WEATHER || metric == Metric.RAIN ? falling(r) : 0;
         switch (kind) {
             case NOW: case PAIR:
                 if (!isLow()) large(r, morning, kind == Kind.PAIR && isTomorrow);
@@ -85,6 +90,18 @@ final class WidgetArt {
         }
         if (cast == Cast.MOON) shadeMoon(Moon.phase(r.hour.date));
         if (cast == Cast.DIAL) hand(r.hour.pressure);
+    }
+
+    /** What comes down right now. */
+    private static int falling(Reading r) {
+        boolean isBright = r.sky.isBright();
+        switch (r.hour.condition) {
+            case SNOW: return isBright ? R.layout.fall_snow : R.layout.fall_snow_dark;
+            case RAIN: case STORM:
+                if (r.hour.precipitation > 1.4) return isBright ? R.layout.fall_rain : R.layout.fall_rain_dark;
+                return isBright ? R.layout.fall_drizzle : R.layout.fall_drizzle_dark;
+            default: return 0;
+        }
     }
 
     // Layouts
@@ -147,7 +164,7 @@ final class WidgetArt {
         }
     }
 
-    /** Character and temperature side by side, then what it feels like, four facts and the next twelve hours. */
+    /** Character and temperature side by side, then what it feels like, five facts and the next twelve hours. */
     private void large(Reading r, Reading morning, boolean isTomorrow) {
         sky(0.29f, 0.25f);
         float words = 25 + 20, facts = 10 + 53, curve = 10 + 70, top = h - 28 - words - facts - curve, x = w - 18 - 132;
@@ -165,25 +182,21 @@ final class WidgetArt {
 
     private void facts(Reading r, boolean isTomorrow, float y) {
         String[] names, values;
-        Forecast.Day d = r.day;
+        Forecast.Day d = r.day, sun = r.sunDay();
+        String rise = sun.sunrise == 0 ? "–" : r.time(sun.sunrise), set = sun.sunset == 0 ? "–" : r.time(sun.sunset);
         if (isTomorrow) {
             double wind = r.hour.windSpeed;
             for (Forecast.Hour o : r.forecast.hours) if (o.date >= d.start && o.date < d.start + 86_400) wind = Math.max(wind, o.windSpeed);
-            names = new String[] {"Rain", "Wind", "UV", "Sunrise"};
-            values = new String[] {percent(d.chance), Math.round(wind) + " km/h", "" + Math.round(d.maxUV), d.sunrise == 0 ? "–" : r.time(d.sunrise)};
+            names = new String[] {"Rain", "Wind", "UV", "Sunrise", "Sunset"};
+            values = new String[] {percent(d.chance), Math.round(wind) + " km/h", "" + Math.round(d.maxUV), rise, set};
         } else {
-            // The sun goes down next, or it comes up next.
-            double rise = 0;
-            for (Forecast.Day o : r.forecast.days) if (o.sunrise > r.hour.date) { rise = o.sunrise; break; }
-            boolean isUpNext = d.sunrise > r.hour.date || d.sunset <= r.hour.date;
-            double sun = isUpNext ? rise : d.sunset;
-            names = new String[] {"Feels like", "Rain", "Wind", isUpNext ? "Sunrise" : "Sunset"};
-            values = new String[] {r.degrees(r.hour.feelsLike), percent(r.hour.chance), Math.round(r.hour.windSpeed) + " km/h", sun == 0 ? "–" : r.time(sun)};
+            names = new String[] {"Feels like", "Rain", "Wind", "Sunrise", "Sunset"};
+            values = new String[] {r.degrees(r.hour.feelsLike), percent(r.hour.chance), Math.round(r.hour.windSpeed) + " km/h", rise, set};
         }
         paint.setColor(Sky.fade(sky.glass(), 0.7f));
         canvas.drawRoundRect(18, y, w - 18, y + 53, 14, 14, paint);
-        float part = (w - 36) / 4;
-        for (int i = 0; i < 4; i++) {
+        float part = (w - 36) / names.length;
+        for (int i = 0; i < names.length; i++) {
             float x = 18 + part * (i + 0.5f);
             text(names[i], 12, Ui.MEDIUM, x, y + 8, 0.5f, part - 4, 16, 0.75f);
             text(values[i], 15, Ui.BOLD, x, y + 25, 0.5f, part - 4, 20);
@@ -245,6 +258,8 @@ final class WidgetArt {
     /** Finds the character's place: as large as the room allows, in the middle of it. */
     private void place(float x, float y, float width, float height) {
         height = Math.max(20, height);
+        // A narrow margin belongs to it too, so that nothing is cut off just before the border of the widget.
+        room.set(x < 20 ? 0 : x, y < 20 ? 0 : y, x + width > w - 20 ? w : x + width, y + height > h - 20 ? h : y + height);
         float side = Math.min(Math.min(width * 0.94f / cast.width, height * 0.96f / cast.height), Math.min(width, height) * 1.5f);
         float a = side * cast.width, b = side * cast.height, left = x + (width - a) / 2, top = y + (height - b) / 2;
         spot.set(left, top, left + a, top + b);

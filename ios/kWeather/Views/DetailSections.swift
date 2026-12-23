@@ -53,26 +53,54 @@ struct DetailSections: View, Equatable {
         return HStack(spacing: 8) {
             Text(name(day)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 54, alignment: .leading)
             ConditionIcon(condition: day.condition, isDay: true).frame(width: 38)
-            Text(day.chance >= 0.3 ? "\(Int((day.chance * 100).rounded()))%" : "").font(.footnote).lineLimit(1).minimumScaleFactor(0.7).frame(width: 42, alignment: .leading)
-            Text(model.unit.text(day.low)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 40, alignment: .trailing)
-            GeometryReader { g in
-                let a = CGFloat((day.low - low) / span) * g.size.width, b = CGFloat((day.high - low) / span) * g.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(sky.line)
-                    Capsule().fill(LinearGradient(colors: [Color(Sky.rgb(0x3B9BFF)), Color(Sky.rgb(0xFFB914))], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(6, b - a)).offset(x: a)
+            VStack(spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(day.chance >= 0.3 ? "\(Int((day.chance * 100).rounded()))%" : "").font(.footnote).lineLimit(1).minimumScaleFactor(0.7).frame(width: 42, alignment: .leading)
+                    Text(model.unit.text(day.low)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 40, alignment: .trailing)
+                    GeometryReader { g in
+                        let a = CGFloat((day.low - low) / span) * g.size.width, b = CGFloat((day.high - low) / span) * g.size.width
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(sky.line)
+                            Capsule().fill(LinearGradient(colors: [Color(Sky.rgb(0x3B9BFF)), Color(Sky.rgb(0xFFB914))], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: max(6, b - a)).offset(x: a)
+                        }
+                    }
+                    .frame(height: 6)
+                    Text(model.unit.text(day.high)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 40, alignment: .trailing)
                 }
+                sunTimes(day)
             }
-            .frame(height: 6)
-            Text(model.unit.text(day.high)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 40, alignment: .trailing)
         }
         .fontWeight(.semibold)
         .monospacedDigit()
-        .frame(minHeight: 48)
+        .frame(minHeight: 64)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name(day)), \(day.condition.title(isDay: true)), high \(model.unit.text(day.high)), low \(model.unit.text(day.low))")
+        .accessibilityLabel("\(name(day)), \(day.condition.title(isDay: true)), high \(model.unit.text(day.high)), low \(model.unit.text(day.low)), \(spokenSun(day))")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// When the sun rises and sets, below the temperatures.
+    private func sunTimes(_ day: DayWeather) -> some View {
+        HStack(spacing: 16) {
+            Spacer(minLength: 0)
+            if day.sunrise == nil && day.sunset == nil { Text("No sunrise or sunset") }
+            if let rise = day.sunrise { sunTime("sunrise.fill", rise) }
+            if let set = day.sunset { sunTime("sunset.fill", set) }
+        }
+        .font(.footnote.weight(.medium))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .opacity(0.8)
+    }
+
+    private func sunTime(_ symbol: String, _ time: Date) -> some View {
+        HStack(spacing: 4) { Image(systemName: symbol); Text(reading.time(time)) }
+    }
+
+    private func spokenSun(_ day: DayWeather) -> String {
+        let parts = [day.sunrise.map { "sunrise \(reading.time($0))" }, day.sunset.map { "sunset \(reading.time($0))" }].compactMap { $0 }
+        return parts.isEmpty ? "no sunrise or sunset" : parts.joined(separator: ", ")
     }
 
     private func name(_ day: DayWeather) -> String {

@@ -13,6 +13,7 @@ import WidgetKit
 //
 //   once in 20 seconds   a tiny sway to and fro that takes two seconds
 //   once in 10 seconds   a blink. The sleepy ones peek instead, once in 20
+//   while it is wet      a little snow or rain behind the character, see Falling.swift
 //
 // iOS doesn't move all clocks at exactly the same moment. Without a little overlap the character would sometimes be gone
 // for one frame, so every picture stays until the next one has surely arrived.
@@ -198,10 +199,16 @@ struct LiveCharacter: View {
     var phase: Double?
     /// For the dial: hPa.
     var pressure: Double?
+    /// Snow or rain around it.
+    var falling: Falling.Kind?
+    var isBright = true
+
+    private var moves: Bool { isLive && !isDimmed && !calm && Shutter.areReady }
 
     var body: some View {
         Spotlight(cast: cast) { figure }
             .colorMultiply(cast.darkensAtNight ? Color(Sky.blend(SIMD3(0.62, 0.67, 0.88), .one, daylight)) : .white)
+            .background { if let falling, moves { Falling(kind: falling, clock: clock, isBright: isBright) } }
             // Also while iOS waits for the weather there is a character, and not a grey box.
             .unredacted()
             .accessibilityHidden(true)
@@ -209,7 +216,7 @@ struct LiveCharacter: View {
 
     private var figure: some View {
         ZStack {
-            if isLive && !isDimmed && !calm && Shutter.areReady {
+            if moves {
                 ZStack {
                     Picture(cast: cast)
                     if cast.sleeps { blink(at: 5.3).everyOtherTime(clock - 10) } else { blink(at: 5.3) }

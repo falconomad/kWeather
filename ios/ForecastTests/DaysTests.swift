@@ -66,6 +66,14 @@ struct DaysTests {
 
     // MARK: Sunrise and sunset
 
+    @Test func onceTheSunIsDownTheNextDayCounts() throws {
+        let midnight = moment("2026-12-23 00:00"), f = try SampleReply("UTC", from: midnight).forecast(at: midnight)
+        for (time, day) in [("03:00", 0), ("12:00", 0), ("17:59", 0), ("18:00", 1), ("23:30", 1)] {
+            let sun = try #require(f.reading(at: moment("2026-12-23 " + time), unit: .celsius)).sunTimes
+            #expect(sun.rise == f.days[day].sunrise && sun.set == f.days[day].sunset)
+        }
+    }
+
     @Test(arguments: [nil, 0.0])
     func withoutSunriseTheUVIndexDecides(missing: Double?) throws {
         let midnight = moment("2026-12-23 00:00", "Europe/Oslo")
