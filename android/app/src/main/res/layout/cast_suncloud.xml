@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An endless progress bar is the one view in a widget that plays an animation by itself. It rests while nobody can see it. -->
+<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Character"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:indeterminateDrawable="@drawable/move_suncloud" />
