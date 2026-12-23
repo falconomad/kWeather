@@ -97,15 +97,17 @@ final class OpenMeteo {
         double[] cloud = filled(h, "cloud_cover", n, 0), sight = filled(h, "visibility", n, 20_000), pressure = filled(h, "pressure_msl", n, 1013);
         double[] wind = filled(h, "wind_speed_10m", n, 0), gust = filled(h, "wind_gusts_10m", n, 0), way = filled(h, "wind_direction_10m", n, 0);
         double[] uv = filled(h, "uv_index", n, 0), code = filled(h, "weather_code", n, 0);
+        // Rain, its chance and its code tell of the hour that ends at their time. Here every hour tells of what begins with it.
         for (int i = 0; i < n; i++) {
+            int next = Math.min(i + 1, n - 1);
             Forecast.Hour o = new Forecast.Hour();
             o.date = time.getDouble(i);
             o.temperature = temp[i];
             o.feelsLike = feels[i];
             o.dewPoint = dew[i];
             o.humidity = humidity[i] / 100;
-            o.precipitation = rain[i];
-            o.chance = chance[i] / 100;
+            o.precipitation = rain[next];
+            o.chance = chance[next] / 100;
             o.cloudCover = cloud[i] / 100;
             o.visibility = sight[i] / 1000;
             o.pressure = pressure[i];
@@ -113,7 +115,7 @@ final class OpenMeteo {
             o.windGust = Math.max(gust[i], wind[i]);
             o.windDirection = way[i];
             o.uvIndex = uv[i];
-            o.condition = condition((int) code[i], wind[i]);
+            o.condition = condition((int) code[isWet((int) code[i]) || isWet((int) code[next]) ? next : i], wind[i]);
             f.hours.add(o);
         }
         JSONObject current = r.optJSONObject("current");
@@ -154,11 +156,16 @@ final class OpenMeteo {
         return f;
     }
 
+    /**
+     * The service begins every day with the offset of the first one, an hour off after a clock change. Its noon is always on the right day.
+     * The sunset is taken from the same row, because in the far north it can come after midnight.
+     */
     private static double sun(JSONObject daily, String name, LocalDate day, ZoneId zone) {
-        JSONArray list = daily == null ? null : daily.optJSONArray(name);
-        for (int i = 0; list != null && i < list.length(); i++) {
-            double at = list.optDouble(i, 0);
-            if (at > 0 && Instant.ofEpochSecond((long) at).atZone(zone).toLocalDate().equals(day)) return at;
+        JSONArray rows = daily == null ? null : daily.optJSONArray("time"), list = daily == null ? null : daily.optJSONArray(name);
+        if (rows == null || list == null) return 0;
+        for (int i = 0; i < rows.length(); i++) {
+            long noon = rows.optLong(i, 0) + 43_200;
+            if (Instant.ofEpochSecond(noon).atZone(zone).toLocalDate().equals(day)) return Math.max(0, list.optDouble(i, 0));
         }
         return 0;
     }
@@ -189,6 +196,11 @@ final class OpenMeteo {
 
     private static double share(double v) { return Math.min(1, Math.max(0, v)); }
 
+    private static boolean isWet(int code) {
+        Condition c = condition(code, 0);
+        return c == Condition.RAIN || c == Condition.SNOW || c == Condition.STORM;
+    }
+
     static Condition condition(int code, double wind) {
         Condition base = Condition.CLOUDY;
         if (code == 0 || code == 1) base = Condition.CLEAR;
@@ -215,17 +227,27 @@ final class OpenMeteo {
         return best;
     }
 
-    /** Quarter-hour totals turned into a smooth line with one value a minute. */
+    /**
+     * Quarter-hour totals turned into a line with one value a minute. Empty if a quarter of the next hour is unknown.
+     * It is smooth while it rains, but begins and ends sharply: otherwise the rain would seem to start minutes too early.
+     */
     private static double[] minutes(JSONObject q, double now) {
         JSONArray time = q == null ? null : q.optJSONArray("time"), rain = q == null ? null : q.optJSONArray("precipitation");
         if (time == null || rain == null || time.length() < 2) return new double[0];
         double[] out = new double[60];
         for (int m = 0; m < 60; m++) {
-            double x = (now + m * 60 - time.optDouble(0, 0)) / 900 - 0.5;
-            int i = (int) Math.floor(x);
-            double a = i >= 0 && i < rain.length() ? rain.optDouble(i, 0) * 4 : 0, b = i + 1 >= 0 && i + 1 < rain.length() ? rain.optDouble(i + 1, 0) * 4 : 0;
-            out[m] = (Double.isNaN(a) ? 0 : a) + ((Double.isNaN(b) ? 0 : b) - (Double.isNaN(a) ? 0 : a)) * (x - i);
+            // Every quarter carries the time of its end, so the present belongs to the next one.
+            double x = (now + m * 60 - time.optDouble(0, 0)) / 900;
+            int i = (int) Math.floor(x) + 1;
+            double fromMiddle = x - (i - 0.5), here = rate(rain, i), beside = rate(rain, fromMiddle < 0 ? i - 1 : i + 1);
+            if (Double.isNaN(here)) return new double[0];
+            out[m] = here > 0.1 && beside > 0.1 ? here + (beside - here) * Math.abs(fromMiddle) : here;
         }
         return out;
+    }
+
+    /** Millimetres in 15 minutes as millimetres per hour. Not a number if unknown. */
+    private static double rate(JSONArray rain, int i) {
+        return i < 0 || i >= rain.length() || rain.isNull(i) ? Double.NaN : rain.optDouble(i, Double.NaN) * 4;
     }
 }

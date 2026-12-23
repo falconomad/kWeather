@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug and release
+    name: Test and build debug and release
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -38,8 +38,8 @@ jobs:
       # Also checks that gradle-wrapper.jar is an official one.
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Build debug and release
-        run: ./gradlew assembleDebug assembleRelease
+      - name: Test, and build debug and release
+        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease
 
       # To try the app on a phone. The release build is unsigned and cannot be installed.
       - name: Keep the debug app
