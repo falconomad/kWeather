@@ -27,4 +27,6 @@ final class LightModel {
 final class GlassFeed {
     /// Start point in window coordinates, direction in points per second, number of drops.
     var splash: ((CGPoint, CGVector, Int) -> Void)?
+    /// The phone saves energy, or nobody has touched it for a while. Then half as many pictures of the drops are enough.
+    var isSlow = false
 }

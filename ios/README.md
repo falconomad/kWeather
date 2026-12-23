@@ -43,6 +43,8 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Nobody has touched the app for 45 seconds: 20 pictures a second instead of 30, and 30 instead of 60 for rain and wind.
 - Widgets ask for weather every 30 minutes, at night every 60, and share one request.
 - The object is drawn 30 times a second at rest and 60 while it moves, the light only 10 times unless it moves. Empty layers are switched off.
+- Drops on the glass: 60 pictures a second, and 30 in the cases of the first line (`GlassFeed.isSlow`).
+- `reach` in `Object.metal` is the area that gets drawn. If a form grows, its limits there must grow too, or its edge is cut off. The Android shaders hold the same numbers.
 - `StageView.adapt` lowers the sharpness only if pictures nearly miss their turn many times in a row, and raises it again.
 - `DetailSections` is `Equatable`, `SunShadow` alone follows the light: scrubbing and dragging redraw only what changes.
 - `WeatherCache` is shared by app and widgets. Location is asked for at most every ten minutes. Everything stops when the app isn't in front.

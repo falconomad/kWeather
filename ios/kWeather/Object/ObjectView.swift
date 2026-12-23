@@ -145,6 +145,12 @@ class Canvas3D: MTKView {
 
     required init(coder: NSCoder) { fatalError("Not used from a storyboard") }
 
+    /// Pictures are ordered a little early or late, but the screen changes at even intervals. Even steps look smoother.
+    static func evenStep(_ passed: Double) -> Double {
+        let even = max(1, (passed * 60).rounded()) / 60
+        return min(0.05, abs(passed - even) < 0.006 ? even : passed)
+    }
+
     func fit(_ size: CGSize, sharpness: CGFloat) {
         let pixels = CGSize(width: (size.width * sharpness).rounded(), height: (size.height * sharpness).rounded())
         if pixels.width > 0, pixels.height > 0, drawableSize != pixels { drawableSize = pixels }
@@ -328,10 +334,8 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         if stage != nil { Tilt.shared.want((isWet || particles.falling > 0) && !input.calm) }
         let down = isWet || particles.falling > 0 ? Tilt.shared.down(for: window.windowScene?.interfaceOrientation ?? .portrait) : SIMD2(0, 1)
 
-        let now = CACurrentMediaTime(), passed = now - last
+        let now = CACurrentMediaTime(), dt = Self.evenStep(now - last)
         last = now
-        // This is called a little early or late, but the screen changes at even intervals. Even steps look smoother.
-        let even = max(1, (passed * 60).rounded()) / 60, dt = min(0.05, abs(passed - even) < 0.006 ? even : passed)
         if !input.calm { clock += dt }
         // While the page scrolls, a phone without time to spare keeps the object as it is. It still moves with the page.
         let isScrolling = stage?.isScrolling ?? false, holds = isScrolling && gpuTime > 0.006
@@ -494,6 +498,7 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         let fast = isLively || isScrolling || (particles.falling > 0 && !input.calm)
         let wanted = fast ? ((saving || isResting) && !isScrolling ? 30 : 60) : (saving || isResting ? 20 : 30)
         if preferredFramesPerSecond != wanted { preferredFramesPerSecond = wanted }
+        glass?.isSlow = saving || isResting
     }
 
     /// Keeps the animation smooth on older phones, and never goes below 2 pixels per point.

@@ -20,7 +20,7 @@ final class CharactersView extends FrameLayout implements Choreographer.FrameCal
     private final Ui.Line[] names = new Ui.Line[Form.values().length];
     private Form form = Form.SUN;
     private String scene = "";
-    private long last;
+    private long last, lastGlass;
     private boolean runs;
 
     CharactersView(Context c, boolean calm, Runnable close) {
@@ -149,12 +149,12 @@ final class CharactersView extends FrameLayout implements Choreographer.FrameCal
 
     @Override public void doFrame(long time) {
         if (!runs) return;
-        Choreographer.getInstance().postFrameCallback(this);
-        if (last == 0) last = time - 16_666_667;
-        double dt = (time - last) / 1e9;
-        if (dt < 1.0 / stage.rate() - 0.004) return;
-        last = time;
-        stage.step(Math.min(0.05, dt));
-        if (glass.isAwake()) glass.step(Math.min(0.05, dt));
+        if (last == 0) last = lastGlass = time - 33_333_333;
+        if (Pace.isDue(time, last, stage.rate())) { double dt = (time - last) / 1e9; last = time; stage.step(Math.min(0.05, dt)); }
+        if (stage.glassRate() == 0) lastGlass = time;
+        else if (Pace.isDue(time, lastGlass, stage.glassRate())) { double dt = (time - lastGlass) / 1e9; lastGlass = time; glass.step(Math.min(0.05, dt)); }
+        long now = System.nanoTime(), pause = Pace.pause(now, last, stage.rate());
+        if (stage.glassRate() > 0) pause = Math.min(pause, Pace.pause(now, lastGlass, stage.glassRate()));
+        Choreographer.getInstance().postFrameCallbackDelayed(this, pause);
     }
 }

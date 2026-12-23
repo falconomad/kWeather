@@ -190,6 +190,8 @@ public final class MainActivity extends Activity implements HomeView.Host, Place
 
     @Override public void showPlaces() {
         if (places != null) return;
+        // Every picture of the playing day would build the list again while it slides in.
+        model.stop();
         places = new PlacesView(this, home.sky(), this);
         places.insets(left, top, right, bottom);
         rise(places);

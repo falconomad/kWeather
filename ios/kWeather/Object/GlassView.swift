@@ -9,6 +9,7 @@ struct GlassView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> GlassMetalView {
         let view = GlassMetalView()
+        view.feed = feed
         feed.splash = { [weak view] point, direction, count in view?.splash(from: point, direction: direction, count: count) }
         return view
     }
@@ -19,6 +20,7 @@ struct GlassView: UIViewRepresentable {
 
 final class GlassMetalView: Canvas3D, MTKViewDelegate {
     var sky = Sky(top: .zero, bottom: .one, daylight: 1)
+    var feed: GlassFeed?
 
     private struct Drop {
         var from: SIMD2<Double>, to: SIMD2<Double>      // the flight from the cloud to the glass
@@ -116,8 +118,10 @@ final class GlassMetalView: Canvas3D, MTKViewDelegate {
 
     func draw(in view: MTKView) {
         let now = CACurrentMediaTime()
-        step(min(0.05, now - last))
+        step(Self.evenStep(now - last))
         last = now
+        let wanted = feed?.isSlow == true ? 30 : 60
+        if preferredFramesPerSecond != wanted { preferredFramesPerSecond = wanted }
 
         let data = drops.filter { $0.age > 0 }.map { d -> DropData in
             let landed = d.age - Drop.flight, v = d.speed

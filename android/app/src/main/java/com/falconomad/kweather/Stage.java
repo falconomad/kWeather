@@ -55,6 +55,8 @@ final class Stage {
     private double gpuTime;
     private int late, early, patience = 45;
     private int rate = 60;
+    /** The phone saves energy, or nobody has touched it for a while. */
+    private boolean isSlow;
 
     Stage(Context context) {
         this.context = context;
@@ -118,6 +120,8 @@ final class Stage {
 
     /** Pictures a second that make sense right now. */
     int rate() { return rate; }
+    /** The same for the drops on the glass. None while it is dry. */
+    int glassRate() { return glass == null || !glass.isAwake() ? 0 : isSlow ? 30 : 60; }
 
     /** Called for every picture of the screen, at most `rate()` times a second. */
     void step(double dt) {
@@ -253,7 +257,8 @@ final class Stage {
         lastForm = input.form;
         untouched += dt;
         boolean isResting = untouched > 45, fast = isLively || isScrolling || (particles.falling > 0 && !input.calm);
-        rate = fast ? ((saves || isResting) && !isScrolling ? 30 : 60) : (saves || isResting ? 20 : 30);
+        isSlow = saves || isResting;
+        rate = fast ? (isSlow && !isScrolling ? 30 : 60) : (isSlow ? 20 : 30);
     }
 
     /** Keeps the animation smooth on slower phones, and makes it sharper on faster ones. */
