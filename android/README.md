@@ -26,6 +26,8 @@ Code is in `app/src/main/java/com/falconomad/kweather`.
 
 The shaders are translated from the iPhone app's Metal files. If a character changes there, translate them again instead of editing them here.
 
+The snow and rain on the widgets are small tiles made by `tools/fall.py`. They are only loaded while it is wet, stop when the widget is out of sight, and stay away in battery saver.
+
 ## Tests
 
 `./gradlew testDebugUnitTest` checks the forecast and the rain timing. The iPhone app has the same cases: change both together.

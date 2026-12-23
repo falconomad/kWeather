@@ -361,7 +361,7 @@ struct HoursRow: View {
 
 // MARK: The large widget
 
-/// Character and temperature side by side, then what it feels like, four facts and the next twelve hours.
+/// Character and temperature side by side, then what it feels like, five facts and the next twelve hours.
 struct Spacious<Choice: PlacedIntent>: View {
     var entry: WeatherEntry<Choice>
     var reading: Reading
@@ -398,7 +398,7 @@ struct Spacious<Choice: PlacedIntent>: View {
     }
 }
 
-/// Four small facts in a row.
+/// Five small facts in a row.
 struct Facts: View {
     var reading: Reading
     var isTomorrow = false
@@ -408,8 +408,10 @@ struct Facts: View {
             ForEach(list) { fact in
                 VStack(spacing: 1) {
                     Text(fact.name).font(.system(.caption, design: .rounded).weight(.medium)).opacity(0.75)
-                    Text(fact.value).font(.system(.subheadline, design: .rounded).bold()).monospacedDigit()
+                    // Small enough for "10:30 PM" next to "14 km/h".
+                    Text(fact.value).font(.system(.footnote, design: .rounded).bold()).monospacedDigit()
                 }
+                .padding(.horizontal, 3)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity)
             }
@@ -426,16 +428,13 @@ struct Facts: View {
 
     private var list: [Fact] {
         let r = reading, h = r.hour, d = r.day
+        let sun = [Fact("Sunrise", r.sunTimes.rise.map { r.time($0) } ?? "–"), Fact("Sunset", r.sunTimes.set.map { r.time($0) } ?? "–")]
         if isTomorrow {
             let hours = r.forecast.hours.filter { $0.date >= d.start && $0.date < d.start + 86_400 }
             return [Fact("Rain", percent(d.chance)), Fact("Wind", "\(Int((hours.map(\.windSpeed).max() ?? h.windSpeed).rounded())) km/h"),
-                    Fact("UV", "\(Int(d.maxUV.rounded()))"), Fact("Sunrise", d.sunrise.map { r.time($0) } ?? "–")]
+                    Fact("UV", "\(Int(d.maxUV.rounded()))")] + sun
         }
-        // The sun goes down next, or it comes up next.
-        let set = d.sunset.flatMap { $0 > h.date ? $0 : nil }, rise = r.forecast.days.compactMap(\.sunrise).first { $0 > h.date }
-        let isBeforeDawn = (d.sunrise ?? .distantPast) > h.date
-        let sun = isBeforeDawn || set == nil ? Fact("Sunrise", rise.map { r.time($0) } ?? "–") : Fact("Sunset", set.map { r.time($0) } ?? "–")
-        return [Fact("Feels like", r.unit.text(h.feelsLike)), Fact("Rain", percent(h.chance)), Fact("Wind", "\(Int(h.windSpeed.rounded())) km/h"), sun]
+        return [Fact("Feels like", r.unit.text(h.feelsLike)), Fact("Rain", percent(h.chance)), Fact("Wind", "\(Int(h.windSpeed.rounded())) km/h")] + sun
     }
 
     private func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
@@ -539,7 +538,8 @@ struct Player<Choice: PlacedIntent>: View {
         Button(intent: PokeIntent()) {
             LiveCharacter(cast: who, clock: entry.clock, isLive: entry.isLive, daylight: reading.sky.daylight,
                           phase: who == .moon ? Moon.phase(on: reading.hour.date) : nil,
-                          pressure: who == .dial ? reading.hour.pressure : nil)
+                          pressure: who == .dial ? reading.hour.pressure : nil,
+                          falling: metric == .weather ? reading.falling : nil, isBright: reading.sky.isBright)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

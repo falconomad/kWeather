@@ -21,6 +21,13 @@ struct Reading {
         style.timeZone = forecast.timeZone
         return date.formatted(style)
     }
+
+    /// Sunrise and sunset of the shown day. Once the sun is down, those of the next day.
+    var sunTimes: (rise: Date?, set: Date?) {
+        var shown = day
+        if let set = day.sunset, set <= hour.date, let next = forecast.days.first(where: { $0.start > day.start }) { shown = next }
+        return (shown.sunrise, shown.sunset)
+    }
 }
 
 /// Each measure changes the object, the big number, the text and the curve.

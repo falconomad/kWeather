@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.net.Uri;
@@ -66,7 +67,7 @@ final class DaysView extends LinearLayout {
         while (list.getChildCount() < f.days.size()) {
             Row row = new Row(getContext());
             row.setOnClickListener(v -> { model.show(row.day); scrollToTop.run(); });
-            list.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(getContext(), 57)));
+            list.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(getContext(), 73)));
         }
         double today = f.days.get(f.dayIndex(model.now)).start;
         for (int i = 0; i < f.days.size(); i++) {
@@ -96,7 +97,8 @@ final class DaysView extends LinearLayout {
         private final Paint text, small, bar = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF box = new RectF();
         Forecast.Day day;
-        private String name = "", low = "", high = "", chance = "";
+        private String name = "", low = "", high = "", chance = "", rise = "", set = "";
+        private final Path sun = new Path();
         private float from, to;
         private boolean hasLine;
         private int ink;
@@ -118,7 +120,10 @@ final class DaysView extends LinearLayout {
             double span = Math.max(most - least, 1);
             from = (float) ((d.low - least) / span);
             to = (float) ((d.high - least) / span);
-            setContentDescription(name + ", " + d.condition.title(true) + ", high " + high + ", low " + low);
+            rise = d.sunrise == 0 ? "" : r.time(d.sunrise);
+            set = d.sunset == 0 ? "" : r.time(d.sunset);
+            setContentDescription(name + ", " + d.condition.title(true) + ", high " + high + ", low " + low
+                    + (rise.isEmpty() && set.isEmpty() ? ", no sunrise or sunset" : (rise.isEmpty() ? "" : ", sunrise " + rise) + (set.isEmpty() ? "" : ", sunset " + set)));
             invalidate();
         }
 
@@ -130,13 +135,40 @@ final class DaysView extends LinearLayout {
             p.setTextSize(size);
         }
 
+        /** When the sun rises and sets, below the temperatures. */
+        private void sunTimes(Canvas c, float right, float middle, float d) {
+            if (rise.isEmpty() && set.isEmpty()) { String s = "No sunrise or sunset"; put(c, s, small, right - small.measureText(s), small.measureText(s), 0, middle); return; }
+            if (!set.isEmpty()) right = sunTime(c, set, false, right, middle, d) - 16 * d;
+            if (!rise.isEmpty()) sunTime(c, rise, true, right, middle, d);
+        }
+
+        /** Half a sun on the horizon with an arrow above it, and the time. Returns where it begins. */
+        private float sunTime(Canvas c, String time, boolean isUp, float right, float middle, float d) {
+            float width = small.measureText(time), x = right - width - 12 * d, y = middle + 4.5f * d;
+            put(c, time, small, right - width, width, 0, middle);
+            bar.setShader(null);
+            bar.setColor(small.getColor());
+            box.set(x - 4 * d, y - 6 * d, x + 4 * d, y + 2 * d);
+            c.drawArc(box, 180, 180, true, bar);
+            c.drawRoundRect(x - 7.5f * d, y - 0.7f * d, x + 7.5f * d, y + 0.7f * d, 0.7f * d, 0.7f * d, bar);
+            float tip = y - (isUp ? 11.5f : 7.5f) * d, end = y - (isUp ? 8.5f : 10.5f) * d;
+            sun.rewind();
+            sun.moveTo(x, tip);
+            sun.lineTo(x - 3 * d, end);
+            sun.lineTo(x + 3 * d, end);
+            sun.close();
+            c.drawPath(sun, bar);
+            return x - 7.5f * d;
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             if (day == null) return;
-            float d = Ui.density(getContext()), w = getWidth(), middle = 24 * d;
+            // Name and picture in the middle of the row, the temperatures above the times of the sun.
+            float d = Ui.density(getContext()), w = getWidth(), centre = 34 * d, middle = 24 * d;
             text.setColor(ink);
             small.setColor(ink);
-            put(canvas, name, text, 0, 54 * d, 0, middle);
-            Icons.draw(getContext(), canvas, day.condition.form(true), 63 * d, middle - 18 * d, 36 * d);
+            put(canvas, name, text, 0, 54 * d, 0, centre);
+            Icons.draw(getContext(), canvas, day.condition.form(true), 63 * d, centre - 18 * d, 36 * d);
             put(canvas, chance, small, 108 * d, 42 * d, 0, middle);
             put(canvas, low, text, 158 * d, 40 * d, 1, middle);
             float left = 206 * d, right = w - 48 * d, room = right - left;
@@ -150,10 +182,12 @@ final class DaysView extends LinearLayout {
             box.set(a, middle - 3 * d, b, middle + 3 * d);
             canvas.drawRoundRect(box, 3 * d, 3 * d, bar);
             put(canvas, high, text, w - 40 * d, 40 * d, 1, middle);
+            small.setColor(Sky.fade(ink, 0.8f));
+            sunTimes(canvas, w, 48 * d, d);
             if (hasLine) {
                 bar.setShader(null);
                 bar.setColor(Sky.fade(ink, 0.14f));
-                canvas.drawRect(0, 52 * d, w, 53 * d, bar);
+                canvas.drawRect(0, 68 * d, w, 69 * d, bar);
             }
         }
 

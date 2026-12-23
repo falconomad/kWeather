@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/fall.py. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_00" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_01" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_02" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_03" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_04" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_05" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_06" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_07" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_08" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_09" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_10" android:tileMode="repeat" />
+    </item>
+    <item android:duration="100">
+        <bitmap android:src="@drawable/fall_rain_11" android:tileMode="repeat" />
+    </item>
+</animation-list>
