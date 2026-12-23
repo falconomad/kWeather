@@ -47,11 +47,11 @@ def rain():
 
 
 def snow():
-    """Flakes. One em is about 50 points, and three em are the width."""
-    pen, p = TTGlyphPen(None), EM / 50
+    """Flakes. One em is about 75 points, and two em are the width."""
+    pen, p = TTGlyphPen(None), EM / 75
     for row in range(-DOWN, UP):
-        for i in range(7):
-            oval(pen, (i + 0.25 + 0.5 * noise(i, 3)) / 7 * 3 * EM, (row + (i * 0.618 + 0.1) % 1) * EM, (0.9 + 1.1 * noise(i, 1)) * p)
+        for i in range(14):
+            oval(pen, (i + 0.1 + 0.8 * noise(i, 3)) / 14 * 2 * EM, (row + (i * 0.618 + 0.25 * noise(i, 5)) % 1) * EM, (1 + 1.3 * noise(i, 1)) * p)
     return pen.glyph()
 
 
@@ -91,4 +91,4 @@ feature ccmp {
 
 
 make("KWRain", "r", rain(), 1)
-make("KWSnow", "s", snow(), 3)
+make("KWSnow", "s", snow(), 2)

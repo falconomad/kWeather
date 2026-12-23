@@ -5,5 +5,5 @@
     android:layout_width="440dp"
     android:layout_height="440dp"
     android:indeterminateDrawable="@drawable/move_fall_snow_wide"
-    android:indeterminateTint="#CCFFFFFF"
+    android:indeterminateTint="#D9FFFFFF"
     android:indeterminateTintMode="multiply" />

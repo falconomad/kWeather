@@ -5,5 +5,5 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:indeterminateDrawable="@drawable/move_fall_rain"
-    android:indeterminateTint="#80FFFFFF"
+    android:indeterminateTint="#8CFFFFFF"
     android:indeterminateTintMode="multiply" />

@@ -14,7 +14,7 @@ struct Falling: View {
         /// Steps in a second. Each one is a clock. In the simulator, 60 of them needed three times the power of 30.
         var steps: Int { self == .rain ? 30 : 20 }
         /// How many times the size fits into the width.
-        var width: CGFloat { self == .rain ? 1 : 3 }
+        var width: CGFloat { self == .rain ? 1 : 2 }
         var letter: String { self == .rain ? "r" : "s" }
         var isReady: Bool { UIFont(name: rawValue, size: 12)?.fontName == rawValue }
     }
@@ -56,8 +56,8 @@ struct Falling: View {
 
     /// White can't be seen on the pale sky of a snowy day.
     private var colour: Color {
-        guard isBright else { return .white.opacity(kind == .snow ? 0.8 : 0.5) }
-        return kind == .snow ? Color(Sky.rgb(0x6FA8DE)).opacity(0.75) : Color(Sky.rgb(0x2F78C4)).opacity(0.5)
+        guard isBright else { return .white.opacity(kind == .snow ? 0.85 : 0.55) }
+        return kind == .snow ? Color(Sky.rgb(0x4A8BD0)).opacity(0.85) : Color(Sky.rgb(0x2F78C4)).opacity(0.6)
     }
 }
 

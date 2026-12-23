@@ -8,8 +8,8 @@ from pathlib import Path
 HERE = Path(__file__).parent
 RES = HERE.parent / "app/src/main/res"
 NOTE = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by tools/fall.py. -->\n'
-DARK = {"rain": "#80FFFFFF", "snow": "#CCFFFFFF"}
-BRIGHT = {"rain": "#802F78C4", "snow": "#BF6FA8DE"}
+DARK = {"rain": "#8CFFFFFF", "snow": "#D9FFFFFF"}
+BRIGHT = {"rain": "#992F78C4", "snow": "#D94A8BD0"}
 
 
 def noise(i, k):
@@ -97,5 +97,5 @@ def snow(name, width, height, count, size=None):
 rain("rain", 14, 640)
 rain("storm", 14, 560)
 rain("drizzle", 8, 820)
-snow("snow", 168, 120, 10)
+snow("snow", 168, 120, 14)
 snow("snow_wide", 440, 440, 44, 440)
