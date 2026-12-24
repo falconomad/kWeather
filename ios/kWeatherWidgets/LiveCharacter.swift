@@ -165,28 +165,21 @@ struct Picture: View {
     }
 }
 
-/// An image on its part of the stage. It can be there for a moment only, and then its shutters are no larger than the image.
+/// An image on its part of the stage.
 private struct Part: View {
     var name: String
     var place: CGRect?
-    var opening: Opening?
 
     var body: some View {
         GeometryReader { stage in
             let side = min(stage.size.width, stage.size.height), box = place ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-            Group {
-                if let opening { image(box, side).mask { opening } } else { image(box, side) }
-            }
-            .position(x: box.midX * side, y: box.midY * side)
+            Image(name)
+                .resizable()
+                .interpolation(.high)
+                .widgetAccentedRenderingMode(.fullColor)
+                .frame(width: box.width * side, height: box.height * side)
+                .position(x: box.midX * side, y: box.midY * side)
         }
-    }
-
-    private func image(_ box: CGRect, _ side: CGFloat) -> some View {
-        Image(name)
-            .resizable()
-            .interpolation(.high)
-            .widgetAccentedRenderingMode(.fullColor)
-            .frame(width: box.width * side, height: box.height * side)
     }
 }
 
@@ -195,7 +188,7 @@ struct LiveCharacter: View {
     @Environment(\.isLuminanceReduced) private var isDimmed
     @Environment(\.accessibilityReduceMotion) private var calm
     var cast: Cast
-    /// When the round of twenty seconds began. It has to be in the past.
+    /// When a round of twenty seconds began. It has to be in the past.
     var clock: Date
     var isLive = true
     var daylight: Float = 1
@@ -232,20 +225,19 @@ struct LiveCharacter: View {
     private var sway: some View {
         ZStack {
             ForEach(Sway.poses) { pose in
-                ZStack {
-                    if cast == .fog { Picture(cast: cast).mask { Disc() } } else { Picture(cast: cast) }
-                    if pose.level == Sway.levels {
-                        if cast.sleeps { blink.everyOtherTime(clock) } else { blink }
+                Group { if cast == .fog { Picture(cast: cast).mask { Disc() } } else { Picture(cast: cast) } }
+                    .rotationEffect(.degrees(pose.degrees), anchor: anchor)
+                    // The shutters stay outside of the turn: in a widget, unlike in an app, turned clocks often disappear.
+                    .mask {
+                        ZStack { ForEach(pose.windows.indices, id: \.self) { i in Opening(clock: clock, at: pose.windows[i].start, lasts: pose.windows[i].length) } }
+                            .padding(-20)
                     }
-                }
-                .rotationEffect(.degrees(pose.degrees), anchor: cast == .wind ? UnitPoint(x: 0.5, y: 0.95) : cast == .fog ? Disc.middle : .center)
-                .mask {
-                    ZStack { ForEach(pose.windows.indices, id: \.self) { i in Opening(clock: clock, at: pose.windows[i].start, lasts: pose.windows[i].length) } }
-                        .padding(-20)
-                }
             }
+            if cast.sleeps { blink.everyOtherTime(clock) } else { blink }
         }
     }
+
+    private var anchor: UnitPoint { cast == .wind ? UnitPoint(x: 0.5, y: 0.95) : cast == .fog ? Disc.middle : .center }
 
     /// Eyelids down, closed and up again. Somebody who sleeps opens the eyes for a moment instead.
     private var blink: some View {
@@ -257,8 +249,11 @@ struct LiveCharacter: View {
         }
     }
 
+    /// As far tilted as the character is at that time.
     private func eyes(_ state: String, at start: Double, lasts: Double) -> some View {
-        Part(name: cast.rawValue + state, place: Stagebox.eyes[cast.rawValue], opening: Opening(clock: clock, at: start, lasts: lasts))
+        Part(name: cast.rawValue + state, place: Stagebox.eyes[cast.rawValue])
+            .rotationEffect(.degrees(Sway.degrees), anchor: anchor)
+            .mask { Opening(clock: clock, at: start, lasts: lasts) }
     }
 }
 
