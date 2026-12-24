@@ -133,7 +133,7 @@ enum Studio {
 class Canvas3D: MTKView {
     fileprivate var waiting = 0
     #if MEASURE
-    var tag = "glass"
+    var measureTag = "glass"
     #endif
 
     init() {
@@ -170,7 +170,7 @@ class Canvas3D: MTKView {
         buffer.present(drawable)
         waiting += 1
         #if MEASURE
-        let handed = CACurrentMediaTime(), who = tag
+        let handed = CACurrentMediaTime(), who = measureTag
         #endif
         buffer.addCompletedHandler { [weak self] finished in
             let seconds = finished.gpuEndTime - finished.gpuStartTime
@@ -233,8 +233,8 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         preferredFramesPerSecond = 60
         delegate = self
         #if MEASURE
-        tag = "light"
-        figure.tag = "figure"
+        measureTag = "light"
+        figure.measureTag = "figure"
         #endif
     }
 

@@ -107,7 +107,7 @@ enum Measure {
     }
 
     /// Notices when the main thread misses a turn of the screen.
-    private final class Beat: NSObject {
+    @MainActor private final class Beat: NSObject {
         private var link: CADisplayLink?, last: Double?
         private let tell: (Double) -> Void
         init(_ tell: @escaping (Double) -> Void) {
