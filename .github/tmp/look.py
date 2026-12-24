@@ -11,3 +11,4 @@ for x in t:
     else: g.append([x])
 for q in g:
     e=np.diff(q)*1000 if len(q)>1 else [0]; print(f"from {q[0]:.2f} for {q[-1]-q[0]:.2f} s: {len(q)} pictures, gaps median {np.median(e):.0f} ms, longest {max(e):.0f} ms")
+# both runners

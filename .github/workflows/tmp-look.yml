@@ -3,9 +3,10 @@ on: { push: { branches: ["claude/project-thread-dlpcs8"], paths: [".github/tmp/*
 permissions: { contents: read }
 jobs:
   look:
-    runs-on: xcode-27
+    strategy: { fail-fast: false, matrix: { include: [ { on: xcode-27, xcode: "27.1" }, { on: macos-26, xcode: "26.6" } ] } }
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 25
-    env: { DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer, HOMEBREW_NO_AUTO_UPDATE: 1 }
+    env: { DEVELOPER_DIR: "/Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer", HOMEBREW_NO_AUTO_UPDATE: 1 }
     steps:
       - uses: actions/checkout@v7
       - name: Start a simulator
