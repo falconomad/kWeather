@@ -19,7 +19,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 EM = 1200
 # How far a clock moves in a second, in units (up if negative), and after how many minutes it starts again: 1, 2, 5 or 10.
 # Falling.swift needs the same minutes. The pattern is as high as the whole way.
-RAIN, SNOW, CALM = (15, 2), (10, 2), (-5, 5)
+RAIN, SNOW, CALM = (9, 5), (6, 5), (-5, 5)
 UP, DOWN = 3, 4                 # em of rain above and below the line
 OUT = Path(__file__).parent.parent / "kWeatherWidgets/Fonts"
 DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
@@ -45,17 +45,16 @@ def oval(pen, x, y, r):
 
 
 def rain():
-    """Thin lines. One em, about 100 points, is the width."""
-    pen, p = TTGlyphPen(None), EM / 100
-    for row in range(-3, 2):
-        for i in range(15):
-            x, y = (i * 4 % 15 + 0.2 + 0.6 * noise(i, 5)) / 15 * EM, (row + (i + 0.2 + 0.6 * noise(i, 1)) / 15) * way(RAIN)
-            half, r = (4 + 2.4 * noise(i, 3)) * p, 0.5 * p
+    """Thin long lines that get thinner towards both ends. One em, about 100 points, is the width.
+    A line that moves along itself shows a step only at its ends, and these are almost nothing."""
+    pen, p, count = TTGlyphPen(None), EM / 100, 14
+    for row in range(-3, 3):
+        for i in range(count):
+            x, y = (i * 5 % count + 0.2 + 0.6 * noise(i, 5)) / count * EM, (row + (i + 0.2 + 0.6 * noise(i, 1)) / count) * way(RAIN)
+            half, r = (11 + 5 * noise(i, 3)) * p, 0.55 * p
             if y - half < -DOWN * EM or y + half > UP * EM: continue
-            pen.moveTo((round(x - r), round(y - half)))
-            pen.lineTo((round(x - r), round(y + half)))
-            pen.lineTo((round(x + r), round(y + half)))
-            pen.lineTo((round(x + r), round(y - half)))
+            for j, (across, along) in enumerate([(0, -1), (-1, -0.2), (-1, 0.1), (0, 1), (1, 0.1), (1, -0.2)]):
+                (pen.lineTo if j else pen.moveTo)((round(x + across * r), round(y + along * half)))
             pen.closePath()
     return pen.glyph()
 
@@ -132,6 +131,6 @@ feature ccmp {
     fb.save(OUT / f"{name}-Regular.ttf")
 
 
-make("KWRain", {"r": rain(), "w": stripes(way(RAIN), 1, [(0, 0.17), (0.40, 0.09), (0.71, 0.13)])}, 1, RAIN)
+make("KWRain", {"r": rain(), "w": stripes(way(RAIN), 1, [(0, 0.13), (0.36, 0.09), (0.66, 0.11)])}, 1, RAIN)
 make("KWSnow", {"s": snow()}, 2, SNOW)
 make("KWCalm", {"b": stripes(way(CALM), -1, [(0, 0.28), (0.5, 0.24)])}, 1, CALM)

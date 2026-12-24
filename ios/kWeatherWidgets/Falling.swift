@@ -10,6 +10,7 @@ import SwiftUI
 /// How many steps: an iPhone draws a widget no more often than every 50 ms (seen in screen recordings, iOS 27). If less than
 /// two steps come in that time it often misses one, and the movement stutters: that was so with 18 and with 20 steps a second.
 /// With 30 it drew every 50 ms, but showed one step, then two. With 40 it is always two. What moves slowly needs only 10.
+/// Twenty pictures a second are all there is, so nothing may go far from one to the next: about a point.
 ///
 /// The text must not be turned: in a widget, unlike in an app, iOS often draws turned clocks outside their box.
 struct Falling: View {
@@ -26,7 +27,7 @@ struct Falling: View {
         /// Steps in a second. Each one is a clock.
         var steps: Int { isSlow ? 10 : 40 }
         /// After how many seconds a clock starts again. As in `fallfont.py`.
-        var round: Int { isSlow ? 300 : 120 }
+        var round: Int { 300 }
         /// How many times the size fits into the width.
         var width: CGFloat { self == .snow ? 2 : 1 }
         var isReady: Bool { UIFont(name: font, size: 12)?.fontName == font }
@@ -83,7 +84,7 @@ struct Weathering: View {
                     let side = stage.size.width
                     // It begins behind the cloud and fades out where the ground would be.
                     Falling(kind: .rain, clock: clock)
-                        .foregroundStyle(isBright ? Self.blue.opacity(0.6) : .white.opacity(0.55))
+                        .foregroundStyle(isBright ? Self.blue.opacity(0.55) : .white.opacity(0.5))
                         .mask { LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
                         .frame(width: side * 0.64, height: side * 0.55)
                         .offset(x: side * 0.2, y: side * 0.42)
@@ -105,7 +106,7 @@ struct Weathering: View {
     @ViewBuilder private func air(_ clock: Date) -> some View {
         switch cast {
         case .moon, .mooncloud:
-            // A few larger stars. Most of the time they are bright, and one after the other gets dim for a moment.
+            // A few larger stars. One after the other gets dim for a while.
             ZStack {
                 Stars().opacity(0.35)
                 Stars().mask { Falling(kind: .bands, clock: clock) }
