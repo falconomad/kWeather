@@ -165,13 +165,14 @@ final class Painter {
     }
 
     /** kind: 0 stars, 1 rain, 2 snow. */
-    void particles(int kind, int count, float width, float height, float time, float lean, float wind, float stars) {
-        if (count <= 0) return;
+    /** `amount` is their number. The last one is only partly visible. */
+    void particles(int kind, float amount, float width, float height, float time, float lean, float wind, float stars) {
+        if (amount <= 0) return;
         blend();
         GLES30.glUseProgram(sky);
         GLES30.glUniform4f(skySize, width, height, time, lean);
-        GLES30.glUniform4f(skyLook, kind, wind, stars, 0);
-        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, count);
+        GLES30.glUniform4f(skyLook, kind, wind, stars, amount);
+        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, (int) Math.ceil(amount));
     }
 
     /** Eight numbers for each drop: centre, radius, stretch, opacity, seed, direction and nothing. */

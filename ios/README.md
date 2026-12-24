@@ -21,7 +21,12 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Places, then "Meet the characters", shows all twelve forms.
 
 ## Tests
-`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for that. The tests build their replies in `ForecastTests/SampleReply.swift` and never go online.
+`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for tests. The tests build their replies in `ForecastTests/SampleReply.swift` and never go online.
+
+`MotionTests` plays the movement without a screen: a bounce is the same at every pace, the pace doesn't change in the middle of one, forms melt back without a jump, and rain comes and goes drop by drop.
+
+## Measuring
+`tools/measure.sh simulator <id>` or `tools/measure.sh phone <id> <team>` builds a separate app, "kWeather measure", with weather made up for each scene. It writes pictures a second, late pictures, processor time, graphics time and memory for each one. `Measure.swift` is left out of the normal app. Compare two versions on the same device, one after the other. The simulator says nothing about battery or heat, and little about a phone's graphics chip.
 
 ## Widgets
 `kWeatherWidgets` is a second target. `Shared` belongs to both.
@@ -40,9 +45,11 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Stars, rain and snow are in `Sky.metal`.
 
 ## Battery and speed
+- `Object/Pacing.swift` holds these rules. It keeps the pace for 0.3 seconds after a movement, so it doesn't change in the middle of a swing. `ObjectMotion.step` always counts in sixtieths of a second, so movement looks the same at every pace.
+- When the phone gets warm, the object gets no sharper. When it gets hot, it also gets less sharp, in steps.
 - Nobody has touched the app for 45 seconds: 20 pictures a second instead of 30, and 30 instead of 60 for rain and wind.
 - Widgets ask for weather every 30 minutes, at night every 60, and share one request.
-- The object is drawn 30 times a second at rest and 60 while it moves, the light only 10 times unless it moves. Empty layers are switched off.
+- The object is drawn 30 times a second at rest, and 60 while it moves, blinks or drops fall from it (if the graphics chip has time), the light only 10 times unless it moves. Empty layers are switched off.
 - Drops on the glass: 60 pictures a second, and 30 in the cases of the first line (`GlassFeed.isSlow`).
 - `reach` in `Object.metal` is the area that gets drawn. If a form grows, its limits there must grow too, or its edge is cut off. The Android shaders hold the same numbers.
 - `StageView.adapt` lowers the sharpness only if pictures nearly miss their turn many times in a row, and raises it again.

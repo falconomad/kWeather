@@ -51,8 +51,27 @@ final class ObjectMotion {
     boolean isBusy() {
         if (entrance != 0 || Math.abs(presenceSpeed) > 0.02 || (presence > 0.003 && presence < 0.997)) return true;
         if (morph < 1 || pulls || pressTarget > 0 || bolt > 0.05 || charge > 0.01 || shake > 0.03) return true;
-        return Math.abs(kickSpeed) > 0.25 || Math.abs(yawSpeed) + Math.abs(pitchSpeed) > 0.05 || Math.abs(lightX) + Math.abs(lightY) > 0.01 || Math.abs(foldSpeed) > 4;
+        // Whatever swings stands still for a moment at each end. So its place counts as well as its speed.
+        double bouncing = Math.abs(kickSpeed) + Math.abs(kick) * 12;
+        double turning = Math.abs(yawSpeed) + Math.abs(pitchSpeed) + (Math.abs(yaw) + Math.abs(pitch)) * 4.7;
+        double swinging = Math.abs(lightX) + Math.abs(lightY) + (Math.abs(lightSpeedX) + Math.abs(lightSpeedY)) / 6.8;
+        return bouncing > 0.25 || turning > 0.05 || swinging > 0.01 || Math.abs(foldSpeed) > 4;
     }
+
+    /**
+     * The eyes are about to close or to open. That takes an eighth of a second, too fast for 30 pictures a second.
+     * The beats are those of `mood` in object.frag.glsl. The moon sleeps.
+     */
+    boolean isBlinking() {
+        if (to == Form.MOON || to == Form.MOON_CLOUD) return false;
+        return Math.abs(time % 4.7 - 4.3) < 0.2 || Math.abs((time + 2.1) % 11.3 - 3.0) < 0.2;
+    }
+
+    /** Drops fall from the cloud. */
+    boolean isPouring() { return from == Form.STORM || to == Form.STORM || ((from == Form.RAIN || to == Form.RAIN) && wet > 0.02); }
+
+    /** While nobody can see it: starts the clock again, because after hours the graphics chip can't count its small steps any more. */
+    void rest() { if (time > 1800) time = 0; }
 
     boolean isFlashing() { return bolt > 0.01; }
 
@@ -135,8 +154,16 @@ final class ObjectMotion {
 
     private static double clamp(double x) { return Math.min(1, Math.max(0, x)); }
 
-    /** `hinge` in degrees, NaN on phones that don't fold. `lean` is how far the phone is tilted sideways, -1...1. */
+    /**
+     * Goes on by `dt` seconds, in steps of a sixtieth. So everything moves in the same way at every pace, also when the pace changes on the way.
+     * `hinge` in degrees, NaN on phones that don't fold. `lean` is how far the phone is tilted sideways, -1...1.
+     */
     void step(double dt, ObjectInput input, double hinge, boolean followsHinge, double lean) {
+        int count = (int) Math.max(1, Math.round(dt * 60));
+        for (int i = 0; i < count; i++) advance(dt / count, input, hinge, followsHinge, lean);
+    }
+
+    private void advance(double dt, ObjectInput input, double hinge, boolean followsHinge, double lean) {
         time += dt;
         rollIn(dt, input.calm);
         follow(hinge, dt);
@@ -153,7 +180,11 @@ final class ObjectMotion {
             cover = clamp(input.cloudCover * 1.25);
         }
         if (morph < 1) {
-            morph = input.calm ? 1 : Math.min(1, morph + dt / 0.85);
+            // Changed its mind: it melts back from where it is, instead of finishing first. Both ways look alike.
+            if (input.form == from && from != to) { from = to; to = input.form; morph = 1 - morph; }
+            // Somebody else is already waiting.
+            double hurry = input.form == to ? 1 : 2;
+            morph = input.calm ? 1 : Math.min(1, morph + dt / 0.85 * hurry);
             // The old form is gone. Otherwise the light of a sun that left long ago would still be drawn.
             if (morph == 1) from = to;
         } else if (input.form != to) {
