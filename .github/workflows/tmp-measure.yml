@@ -9,41 +9,50 @@ concurrency:
   cancel-in-progress: true
 jobs:
   measure:
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [new, old]
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-      OUT: ${{ github.workspace }}/out
-      SECONDS_EACH: 12
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ matrix.version == 'old' && '76da4fe2f372301a139991714a9f72fe4ad35bb9' || github.sha }}
+        with: { path: new }
+      - uses: actions/checkout@v7
+        with: { path: old, ref: 3b01785 }
       - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Build both
+        run: |
+          sysctl -n hw.ncpu
+          for v in new old; do
+            python3 - "$v/ios/kWeather/Measure.swift" <<'P'
+          import sys
+          p=sys.argv[1]; s=open(p).read()
+          a='for (who, list) in shown { '
+          assert s.count(a)==1
+          s=s.replace(a,a+'if let w = zip(list.dropFirst(), list).max(by: { $0.0 - $0.1 < $1.0 - $1.1 }) { all["worst " + who] = [w.1 - began, w.0 - w.1] }; all["late " + who] = zip(list.dropFirst(), list).filter { $0 - $1 > 0.025 }.count; ')
+          open(p,'w').write(s)
+          P
+            (cd $v/ios && xcodebuild build -project kWeather.xcodeproj -scheme kWeather -configuration Release -derivedDataPath "$RUNNER_TEMP/$v" -quiet \
+              -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=IPHONE_DUO MEASURE' \
+              ID_SUFFIX=.$v CODE_SIGN_ENTITLEMENTS= )
+          done
       - name: Measure
         run: |
-          mkdir -p "$OUT"
-          xcrun simctl list devices available | head -60
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | .value[] | select(.name | test("^iPhone [0-9]+ Pro( Max)?$"))] | sort_by(.name) | last | .udid')
-          echo "using $id"
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
-          SCENES="sunny rain wind" SCRIPTS="tabs play places" ios/tools/measure.sh simulator "$id"
-          app=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$OUT/build/Build/Products/Release-iphonesimulator/kWeather.app/Info.plist")
-          /usr/libexec/PlistBuddy -c 'Print CADisableMinimumFrameDurationOnPhone' "$OUT/build/Build/Products/Release-iphonesimulator/kWeather.app/Info.plist" || true
-          for scene in sunny rain; do
-            xcrun simctl launch --terminate-running-process "$id" "$app" -scene $scene -script idle -seconds 30 -sound NO
-            sleep 6
-            for i in 1 2 3; do xcrun simctl io "$id" screenshot "$OUT/$scene-$i.png"; done
+          for v in new old; do xcrun simctl install "$id" "$RUNNER_TEMP/$v/Build/Products/Release-iphonesimulator/kWeather.app"; done
+          sleep 60
+          one() { echo "RUN $1 $(xcrun simctl launch --console-pty --terminate-running-process "$id" com.falconomad.kweather.$1 -scene $2 -script $3 -seconds 10 -sound NO | tr -d '\r' | grep '^MEASURED' | sed 's/^MEASURED //')"; }
+          for round in 1 2 3; do
+            for what in "sunny idle" "rain idle" "mixed tabs" "mixed play"; do
+              for v in new old; do one $v $what; done
+            done
           done
-          cat "$OUT/results.jsonl"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: measure-${{ matrix.version }}
-          path: |
-            out/results.jsonl
-            out/*.png
+          for scene in sunny rain; do
+            xcrun simctl launch --terminate-running-process "$id" com.falconomad.kweather.new -scene $scene -script idle -seconds 30 -sound NO
+            sleep 6
+            for i in 1 2; do
+              xcrun simctl io "$id" screenshot "$RUNNER_TEMP/s.png" 2>/dev/null
+              sips -Z 700 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/s.png" --out "$RUNNER_TEMP/s.jpg" >/dev/null
+              echo "SHOT $scene-$i $(base64 -i "$RUNNER_TEMP/s.jpg" | tr -d '\n')"
+            done
+          done
