@@ -1,0 +1,50 @@
+name: Temporary measurement
+on:
+  push:
+    branches: [claude/project-thread-34kh2c]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-measure
+  cancel-in-progress: true
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [new, old]
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      OUT: ${{ github.workspace }}/out
+      SECONDS_EACH: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.version == 'old' && '76da4fe2f372301a139991714a9f72fe4ad35bb9' || github.sha }}
+      - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Measure
+        run: |
+          mkdir -p "$OUT"
+          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform=="iOS")] | last | .identifier')
+          type=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .identifier')
+          echo "$type on $runtime"
+          id=$(xcrun simctl create measure "$type" "$runtime")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
+          SCENES="sunny rain wind" SCRIPTS="tabs play places" ios/tools/measure.sh simulator "$id"
+          app=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$OUT/build/Build/Products/Release-iphonesimulator/kWeather.app/Info.plist")
+          /usr/libexec/PlistBuddy -c 'Print CADisableMinimumFrameDurationOnPhone' "$OUT/build/Build/Products/Release-iphonesimulator/kWeather.app/Info.plist" || true
+          for scene in sunny rain; do
+            xcrun simctl launch --terminate-running-process "$id" "$app" -scene $scene -script idle -seconds 30 -sound NO
+            sleep 6
+            for i in 1 2 3; do xcrun simctl io "$id" screenshot "$OUT/$scene-$i.png"; done
+          done
+          cat "$OUT/results.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measure-${{ matrix.version }}
+          path: |
+            out/results.jsonl
+            out/*.png
