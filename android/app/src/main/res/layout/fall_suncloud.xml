@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Made by tools/fall.py. -->
-<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/Character"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:indeterminateDrawable="@drawable/move_fall_suncloud"
-    android:indeterminateTint="#99FFF7CC"
-    android:indeterminateTintMode="multiply" />

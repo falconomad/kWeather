@@ -26,7 +26,7 @@ Code is in `app/src/main/java/com/falconomad/kweather`.
 
 The shaders are translated from the iPhone app's Metal files. If a character changes there, translate them again instead of editing them here.
 
-On the widgets one quiet thing moves in every weather: rain, snow, wind, mist, light in the rays of the sun, or stars that twinkle. They are vector drawings made by `tools/fall.py`, and rain is only thin lines, snow only flakes. The system moves them in step with the screen. They stop when the widget is out of sight, and stay away in battery saver.
+On the widgets only the character moves: it sways slowly by one and a half degrees to each side, in step with the screen (`sway_*.xml`), and it blinks (`blink_*.xml`). Drops and flakes are part of the picture and hold still. Everything stops when the widget is out of sight, and stays away in battery saver and when animations are switched off.
 
 ## Battery and speed
 The same rules as on the iPhone, see `ios/README.md`. `Pace` decides when the next picture is due, so that a scene runs equally fast on screens with 60, 90, 120 or 144 pictures a second. The object and the drops on the glass each have their own pace. It also holds the rules for how many pictures a second make sense.

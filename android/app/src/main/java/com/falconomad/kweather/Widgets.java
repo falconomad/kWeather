@@ -1,5 +1,6 @@
 package com.falconomad.kweather;
 
+import android.animation.ValueAnimator;
 import android.app.PendingIntent;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
@@ -168,21 +169,13 @@ final class Widgets {
         float d = Ui.density(c);
         v.setViewPadding(R.id.spot, Math.round(art.spot.left * d), Math.round(art.spot.top * d), Math.round((w - art.spot.right) * d), Math.round((h - art.spot.bottom) * d));
         v.removeAllViews(R.id.spot);
-        v.setViewPadding(R.id.fall, Math.round(art.room.left * d), Math.round(art.room.top * d), Math.round((w - art.room.right) * d), Math.round((h - art.room.bottom) * d));
-        v.removeAllViews(R.id.fall);
         boolean isNight = r != null && r.sky.daylight < 0.5f;
-        if (saves || store.flag(key(id, STILL), false)) {
+        if (saves || !ValueAnimator.areAnimatorsEnabled() || store.flag(key(id, STILL), false)) {
             RemoteViews still = new RemoteViews(c.getPackageName(), isNight && art.cast.darkens() ? R.layout.widget_still_night : R.layout.widget_still);
             still.setImageViewResource(R.id.still, art.cast.still);
             v.addView(R.id.spot, still);
         } else {
-            // Rain belongs to the cloud and stands behind it. Light lies on the rays of the sun. All else fills the free space.
-            boolean isRain = art.cast == Cast.RAIN || art.cast == Cast.DRIZZLE || art.cast == Cast.STORM;
-            boolean isLight = art.cast == Cast.SUN || art.cast == Cast.SUNHOT || art.cast == Cast.SUNCLOUD;
-            RemoteViews air = art.fall == 0 ? null : new RemoteViews(c.getPackageName(), art.fall);
-            if (air != null && !isLight) v.addView(isRain ? R.id.spot : R.id.fall, air);
             v.addView(R.id.spot, new RemoteViews(c.getPackageName(), isNight ? art.cast.movingAtNight : art.cast.moving));
-            if (air != null && isLight) v.addView(R.id.spot, air);
         }
         if (art.front != null) {
             RemoteViews front = new RemoteViews(c.getPackageName(), R.layout.widget_still);

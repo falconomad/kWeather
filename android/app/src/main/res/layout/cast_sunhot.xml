@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An endless progress bar is the one view in a widget that plays an animation by itself. It rests while nobody can see it. -->
-<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/Character"
+<!-- An endless progress bar is the one view in a widget that moves by itself. The first turns the picture to and fro in step
+     with the screen, the second blinks. Both rest while nobody can see them. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:indeterminateDrawable="@drawable/move_sunhot" />
+    android:clipChildren="false">
+
+    <ProgressBar
+        style="@style/Character.Sway"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminateDrawable="@drawable/sway_sunhot" />
+
+    <ProgressBar
+        style="@style/Character"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:indeterminateDrawable="@drawable/blink_sunhot" />
+</FrameLayout>

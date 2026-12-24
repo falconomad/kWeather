@@ -30,10 +30,6 @@ final class WidgetArt {
     Cast cast = Cast.CLOUD;
     /** Where the character belongs, in points. */
     final RectF spot = new RectF();
-    /** The free space around it, in points. No words stand there. */
-    final RectF room = new RectF();
-    /** The layout with the snow or rain that comes down there. 0 when it is dry. */
-    int fall;
     String description = "";
     private final float w, h, scale;
     private Sky sky = Sky.WAITING;
@@ -88,29 +84,8 @@ final class WidgetArt {
             case RAIN: rain(r); break;
             default: measure(r, metric);
         }
-        fall = falling(sky.isBright());
         if (cast == Cast.MOON) shadeMoon(Moon.phase(r.hour.date));
         if (cast == Cast.DIAL) hand(r.hour.pressure);
-    }
-
-    /** One quiet thing for each weather. Drops and the dial have none. */
-    private int falling(boolean isBright) {
-        switch (cast) {
-            case RAIN: return isBright ? R.layout.fall_rain : R.layout.fall_rain_dark;
-            case DRIZZLE: return isBright ? R.layout.fall_drizzle : R.layout.fall_drizzle_dark;
-            case STORM: return isBright ? R.layout.fall_storm : R.layout.fall_storm_dark;
-            case SNOW:
-                if (Math.max(room.width(), room.height()) < 240) return isBright ? R.layout.fall_snow : R.layout.fall_snow_dark;
-                return isBright ? R.layout.fall_snow_wide : R.layout.fall_snow_wide_dark;
-            case WIND: return isBright ? R.layout.fall_wind : R.layout.fall_wind_dark;
-            case FOG: return isBright ? R.layout.fall_fog : R.layout.fall_fog_dark;
-            case CLOUD: return isBright ? R.layout.fall_cloud : R.layout.fall_cloud_dark;
-            case MOON: case MOONCLOUD: return R.layout.fall_stars;
-            case SUN: return R.layout.fall_sun;
-            case SUNHOT: return R.layout.fall_sunhot;
-            case SUNCLOUD: return R.layout.fall_suncloud;
-            default: return 0;
-        }
     }
 
     // Layouts
@@ -268,8 +243,6 @@ final class WidgetArt {
     /** Finds the character's place: as large as the room allows, in the middle of it. */
     private void place(float x, float y, float width, float height) {
         height = Math.max(20, height);
-        // A narrow margin belongs to it too, so that nothing is cut off just before the border of the widget.
-        room.set(x < 20 ? 0 : x, y < 20 ? 0 : y, x + width > w - 20 ? w : x + width, y + height > h - 20 ? h : y + height);
         float side = Math.min(Math.min(width * 0.94f / cast.width, height * 0.96f / cast.height), Math.min(width, height) * 1.5f);
         float a = side * cast.width, b = side * cast.height, left = x + (width - a) / 2, top = y + (height - b) / 2;
         spot.set(left, top, left + a, top + b);
@@ -287,7 +260,7 @@ final class WidgetArt {
             canvas.drawRect(0, 0, w, h, paint);
         }
         paint.setShader(null);
-        // Between falling snow or rain, stars would look like flakes that got stuck.
+        // No stars behind drops: a cloud full of rain leaves none.
         boolean isWet = cast == Cast.RAIN || cast == Cast.DRIZZLE || cast == Cast.STORM || cast == Cast.SNOW;
         if (isNight && !isWet) for (int i = 0; i < 34; i++) {
             float r = 0.5f + noise(i, 3) * 0.8f;
