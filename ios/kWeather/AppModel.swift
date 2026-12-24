@@ -209,6 +209,11 @@ final class AppModel {
 
     func retry() { failed = []; refresh() }
 
+    #if MEASURE
+    /// As if this place needed new weather, while the old one is still on screen.
+    func drop(_ id: String) { forecasts[id]?.fetched = .distantPast }
+    #endif
+
     func open(_ place: Place) {
         stop()
         if !places.contains(where: { $0.id == place.id }) { visiting = place }

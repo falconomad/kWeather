@@ -132,6 +132,9 @@ enum Studio {
 /// A clear Metal view that can say whether the last pictures are still being drawn.
 class Canvas3D: MTKView {
     fileprivate var waiting = 0
+    #if MEASURE
+    var tag = "glass"
+    #endif
 
     init() {
         super.init(frame: .zero, device: Studio.device)
@@ -166,9 +169,15 @@ class Canvas3D: MTKView {
         encoder.endEncoding()
         buffer.present(drawable)
         waiting += 1
+        #if MEASURE
+        let handed = CACurrentMediaTime(), who = tag
+        #endif
         buffer.addCompletedHandler { [weak self] finished in
             let seconds = finished.gpuEndTime - finished.gpuStartTime
             DispatchQueue.main.async {
+                #if MEASURE
+                Measure.finished(who, chip: seconds, at: handed)
+                #endif
                 self?.waiting -= 1
                 done?(seconds)
             }
@@ -223,6 +232,10 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         figure.delegate = self
         preferredFramesPerSecond = 60
         delegate = self
+        #if MEASURE
+        tag = "light"
+        figure.tag = "figure"
+        #endif
     }
 
     required init(coder: NSCoder) { fatalError("Not used from a storyboard") }
@@ -320,6 +333,10 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     func draw(in view: MTKView) {
         if view === figure { paintFigure(); return }
+        #if MEASURE
+        let start = CACurrentMediaTime()
+        defer { Measure.drew("stage", since: start) }
+        #endif
         guard let window, convert(bounds, to: window).intersects(window.bounds) else {
             if preferredFramesPerSecond != 6 { preferredFramesPerSecond = 6 }
             last = CACurrentMediaTime()
@@ -497,7 +514,12 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         let isResting = untouched > 45
         let fast = isLively || isScrolling || (particles.falling > 0 && !input.calm)
         let wanted = fast ? ((saving || isResting) && !isScrolling ? 30 : 60) : (saving || isResting ? 20 : 30)
-        if preferredFramesPerSecond != wanted { preferredFramesPerSecond = wanted }
+        if preferredFramesPerSecond != wanted {
+            preferredFramesPerSecond = wanted
+            #if MEASURE
+            Measure.changedRate()
+            #endif
+        }
         glass?.isSlow = saving || isResting
     }
 
