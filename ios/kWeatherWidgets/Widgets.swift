@@ -170,14 +170,14 @@ struct RainView: View {
             let answer = r.umbrella
             if family == .systemSmall {
                 VStack(spacing: 0) {
-                    player(r, answer.isWet).padding(.top, 8)
+                    player(r, answer.isWet, answer.isSnow).padding(.top, 8)
                     Big(text: answer.big, size: 34)
                     Text(answer.small).font(.system(.footnote, design: .rounded).bold()).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .padding(.bottom, 12).padding(.horizontal, 10)
             } else {
                 Long(reading: r, showsRain: true) {
-                    player(r, answer.isWet)
+                    player(r, answer.isWet, answer.isSnow)
                 } words: {
                     Big(text: answer.big, size: 35).layoutPriority(1)
                     Words(text: answer.small)
@@ -187,9 +187,8 @@ struct RainView: View {
     }
 
     /// The rain cloud when it matters, otherwise whoever is out there.
-    private func player(_ r: Reading, _ isWet: Bool) -> some View {
-        let isSnow = r.hour.condition == .snow || r.hour.temperature < 1
-        return Player(entry: entry, reading: r, metric: .weather, cast: isWet && r.hour.condition != .storm ? (isSnow ? .snow : r.hour.precipitation > 1.4 ? .rain : .drizzle) : nil)
+    private func player(_ r: Reading, _ isWet: Bool, _ isSnow: Bool) -> some View {
+        Player(entry: entry, reading: r, metric: .weather, cast: isWet && r.hour.condition != .storm ? (isSnow ? .snow : r.hour.precipitation > 1.4 ? .rain : .drizzle) : nil)
     }
 }
 
@@ -271,13 +270,13 @@ struct PairView: View {
     private var title: String { isTomorrow ? "Tomorrow" : "Now" }
     private func temperature(_ r: Reading) -> String { r.unit.text(isTomorrow ? r.day.high : r.hour.temperature) }
 
-    /// Tomorrow is shown as it will be in the early afternoon.
+    /// Tomorrow as a whole day, in the light of the early afternoon.
     private var shown: WeatherEntry<SideIntent> {
         guard isTomorrow, let now = entry.reading else { return entry }
         let i = now.forecast.dayIndex(for: now.hour.date) + 1
         guard now.forecast.days.indices.contains(i) else { return entry }
         var later = entry
-        later.reading = now.forecast.reading(at: now.forecast.days[i].start + 13 * 3600, unit: now.unit) ?? now
+        later.reading = now.forecast.reading(ofDay: i, unit: now.unit) ?? now
         return later
     }
 }

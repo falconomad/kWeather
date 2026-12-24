@@ -99,23 +99,29 @@ final class Reading {
     /** When it gets wet or dry: a word or two, and a line below. */
     static final class Umbrella {
         final String big, small;
-        final boolean isWet;
-        Umbrella(String big, String small, boolean isWet) { this.big = big; this.small = small; this.isWet = isWet; }
+        final boolean isWet, isSnow;
+        Umbrella(String big, String small, boolean isWet, boolean isSnow) { this.big = big; this.small = small; this.isWet = isWet; this.isSnow = isSnow; }
     }
 
+    private static String word(boolean isSnow) { return isSnow ? "Snow" : "Rain"; }
+
     Umbrella umbrella() {
-        String word = hour.condition == Condition.SNOW || hour.temperature < 1 ? "Snow" : "Rain";
+        boolean isSnow = hour.fallsAsSnow();
         double[] minutes = coming(hour.date);
         boolean wet = (minutes.length > 0 ? minutes[0] : hour.precipitation) > 0.1;
         if (wet) {
-            for (int i = 0; i < minutes.length; i++) if (minutes[i] <= 0.1) return new Umbrella(Math.max(1, i) + " min", word + " stops", true);
-            for (Forecast.Hour h : forecast.hours) if (h.date > hour.date && h.precipitation <= 0.1) return new Umbrella(time(h.date), word + " stops", true);
-            return new Umbrella(word, "All day", true);
+            String stops = word(isSnow) + " stops";
+            for (int i = 0; i < minutes.length; i++) if (minutes[i] <= 0.1) return new Umbrella(Math.max(1, i) + " min", stops, true, isSnow);
+            for (Forecast.Hour h : forecast.hours) if (h.date > hour.date && h.precipitation <= 0.1) return new Umbrella(time(h.date), stops, true, isSnow);
+            return new Umbrella(word(isSnow), "All day", true, isSnow);
         }
-        for (int i = 1; i < minutes.length; i++) if (minutes[i] > 0.1) return new Umbrella(i + " min", word + " starts", true);
+        for (int i = 1; i < minutes.length; i++) if (minutes[i] > 0.1) {
+            boolean willSnow = forecast.hour(hour.date + i * 60).fallsAsSnow();
+            return new Umbrella(i + " min", word(willSnow) + " starts", true, willSnow);
+        }
         for (Forecast.Hour h : forecast.hours)
             if (h.date > hour.date && h.date < hour.date + 86_400 && h.precipitation > 0.1 && h.chance >= 0.3)
-                return new Umbrella(time(h.date), (h.temperature < 1 ? "Snow" : "Rain") + " starts", false);
-        return new Umbrella("Dry", "For 24 hours", false);
+                return new Umbrella(time(h.date), word(h.fallsAsSnow()) + " starts", false, h.fallsAsSnow());
+        return new Umbrella("Dry", "For 24 hours", false, false);
     }
 }

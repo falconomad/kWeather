@@ -3,20 +3,24 @@ import Foundation
 /// Every widget answers one question. These are the answers in words.
 extension Reading {
     /// When it gets wet or dry, in a word or two and a line below.
-    var umbrella: (big: String, small: String, isWet: Bool) {
-        let word = hour.condition == .snow || hour.temperature < 1 ? "Snow" : "Rain"
+    var umbrella: (big: String, small: String, isWet: Bool, isSnow: Bool) {
+        func word(_ isSnow: Bool) -> String { isSnow ? "Snow" : "Rain" }
+        let isSnow = hour.fallsAsSnow
         // The next hour, minute by minute.
         let gone = max(0, Int(hour.date.timeIntervalSince(forecast.nextHourStart) / 60)), minutes = Array(forecast.nextHour.dropFirst(gone))
         let wet = (minutes.first ?? hour.precipitation) > 0.1
         if wet {
-            if let end = minutes.firstIndex(where: { $0 <= 0.1 }) { return ("\(max(1, end)) min", "\(word) stops", true) }
-            guard let end = forecast.hours.first(where: { $0.date > hour.date && $0.precipitation <= 0.1 }) else { return (word, "All day", true) }
-            return (time(end.date), "\(word) stops", true)
+            if let end = minutes.firstIndex(where: { $0 <= 0.1 }) { return ("\(max(1, end)) min", "\(word(isSnow)) stops", true, isSnow) }
+            guard let end = forecast.hours.first(where: { $0.date > hour.date && $0.precipitation <= 0.1 }) else { return (word(isSnow), "All day", true, isSnow) }
+            return (time(end.date), "\(word(isSnow)) stops", true, isSnow)
         }
-        if let start = minutes.firstIndex(where: { $0 > 0.1 }), start > 0 { return ("\(start) min", "\(word) starts", true) }
+        if let start = minutes.firstIndex(where: { $0 > 0.1 }), start > 0 {
+            let willSnow = forecast.hour(at: hour.date + Double(start) * 60)?.fallsAsSnow ?? isSnow
+            return ("\(start) min", "\(word(willSnow)) starts", true, willSnow)
+        }
         let next = forecast.hours.first { $0.date > hour.date && $0.date < hour.date + 86_400 && $0.precipitation > 0.1 && $0.chance >= 0.3 }
-        guard let next else { return ("Dry", "For 24 hours", false) }
-        return (time(next.date), "\(next.temperature < 1 ? "Snow" : "Rain") starts", false)
+        guard let next else { return ("Dry", "For 24 hours", false, false) }
+        return (time(next.date), "\(word(next.fallsAsSnow)) starts", false, next.fallsAsSnow)
     }
 
     /// The hours from now on, for curves and bars.
