@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { path: new }
       - uses: actions/checkout@v7
-        with: { path: old, ref: 3b01785 }
+        with: { path: old, ref: 3b0178538fa3ec5717722caa83a9d1405fa1c801 }
       - run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Build both
         run: |
