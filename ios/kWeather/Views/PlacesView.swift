@@ -118,6 +118,7 @@ struct PlacesView: View {
 /// Every form on one screen, to judge the look without waiting for the weather.
 struct FormGallery: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @State private var form = Form.sun
     @State private var night = false
     @State private var extreme = false
@@ -184,14 +185,14 @@ struct FormGallery: View {
         .background {
             ZStack {
                 SkyBackground(sky: sky).animation(.smooth, value: sky)
-                StageLayer(input: example, stage: stage, hinge: hinge, light: light, glass: glass, isAsleep: false)
+                StageLayer(input: example, stage: stage, hinge: hinge, light: light, glass: glass, isAsleep: phase == .background)
                     .ignoresSafeArea()
             }
         }
         // Everyone introduces themselves.
         .onChange(of: example.scene, initial: true) { _, scene in SoundBox.shared.playScene(scene, after: 0.2) }
         .onDisappear { SoundBox.shared.hush() }
-        .overlay { GlassView(feed: glass, sky: sky).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
+        .overlay { GlassView(feed: glass, sky: sky, isAsleep: phase == .background).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
         .preferredColorScheme(sky.isBright ? .light : .dark)
     }
 }

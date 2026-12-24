@@ -99,8 +99,10 @@ struct WeatherProvider<Choice: PlacedIntent>: AppIntentTimelineProvider {
         guard let (id, weather) = await forecast(choice) else {
             return Timeline(entries: [entry(nil, choice, "current", .now)], policy: .after(.now + 900))
         }
-        // Only one entry at a time, because memory is short.
-        return Timeline(entries: [entry(weather, choice, id, .now)], policy: .after(.now + pause))
+        // One living entry, because memory is short. The others are only seen when iOS takes much longer than asked to come back:
+        // then the widget still goes on to the right hour, with a character that holds still.
+        let now = Date.now, late = [40.0 * 60, 100 * 60].map { entry(weather, choice, id, now + pause + $0, isStill: true) }
+        return Timeline(entries: [entry(weather, choice, id, now)] + late, policy: .after(now + pause))
     }
 
     /// Half an hour by day. At night, while most phones lie still, an hour is enough.

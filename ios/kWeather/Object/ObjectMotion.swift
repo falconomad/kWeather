@@ -112,10 +112,24 @@ struct ObjectMotion {
     var isBusy: Bool {
         if entrance != 0 || abs(presenceSpeed) > 0.02 || (presence > 0.003 && presence < 0.997) { return true }
         if morph < 1 || pull != nil || pressTarget > 0 || bolt > 0.05 || charge > 0.01 || shake > 0.03 { return true }
-        let turning = abs(yawSpeed) + abs(pitchSpeed)
-        let swinging = abs(light.x) + abs(light.y)
-        return abs(kickSpeed) > 0.25 || turning > 0.05 || swinging > 0.01 || abs(foldSpeed) > 4
+        // Whatever swings stands still for a moment at each end. So its place counts as well as its speed.
+        let bouncing = abs(kickSpeed) + abs(kick) * 12
+        let turning = abs(yawSpeed) + abs(pitchSpeed) + (abs(yaw) + abs(pitch)) * 4.7
+        let swinging = abs(light.x) + abs(light.y) + (abs(lightSpeed.x) + abs(lightSpeed.y)) / 6.8
+        return bouncing > 0.25 || turning > 0.05 || swinging > 0.01 || abs(foldSpeed) > 4
     }
+    /// The eyes are about to close or to open. That takes an eighth of a second, too fast for 30 pictures a second.
+    /// The beats are those of `mood` in Object.metal. The moon sleeps.
+    var isBlinking: Bool {
+        guard to != .moon, to != .moonCloud else { return false }
+        let beat = time.truncatingRemainder(dividingBy: 4.7), again = (time + 2.1).truncatingRemainder(dividingBy: 11.3)
+        return abs(beat - 4.3) < 0.2 || abs(again - 3.0) < 0.2
+    }
+    /// Drops fall from the cloud.
+    var isPouring: Bool { [from, to].contains(.storm) || ([from, to].contains(.rain) && wet > 0.02) }
+
+    /// While nobody can see it: starts the clock again, because after hours the graphics chip can't count its small steps any more.
+    mutating func rest() { if time > 1800 { time = 0 } }
     /// Lightning is in the air.
     var isFlashing: Bool { bolt > 0.01 }
 
@@ -216,8 +230,14 @@ struct ObjectMotion {
         if abs(entrance) < 0.002, abs(entranceSpeed) < 0.02 { entrance = 0; entranceSpeed = 0 }
     }
 
+    /// Goes on by `dt` seconds, in steps of a sixtieth. So everything moves in exactly the same way at every pace, also when the pace changes on the way.
     /// `lean` is how far the phone is tilted sideways, -1...1. It slants the rain.
     mutating func step(_ dt: Double, _ input: ObjectInput, hinge: Double? = nil, role: FoldRole = .leavesSpine, lean: Double = 0) {
+        let count = max(1, Int((dt * 60).rounded()))
+        for _ in 0..<count { advance(dt / Double(count), input, hinge: hinge, role: role, lean: lean) }
+    }
+
+    private mutating func advance(_ dt: Double, _ input: ObjectInput, hinge: Double?, role: FoldRole, lean: Double) {
         time += dt
         rollIn(dt, calm: input.calm)
         follow(hinge: hinge, dt)
@@ -231,7 +251,11 @@ struct ObjectMotion {
             wet = input.wetness; level = input.humidity; cover = clamp(input.cloudCover * 1.25)
         }
         if morph < 1 {
-            morph = input.calm ? 1 : min(1, morph + dt / 0.85)
+            // Changed its mind: it melts back from where it is, instead of finishing first. Both ways look alike.
+            if input.form == from, from != to { (from, to, morph) = (to, from, 1 - morph) }
+            // Somebody else is already waiting.
+            let hurry = input.form == to ? 1.0 : 2.0
+            morph = input.calm ? 1 : min(1, morph + dt / 0.85 * hurry)
             // The old form is gone. Otherwise the light of a sun that left long ago would still be drawn.
             if morph == 1 { from = to }
         } else if input.form != to {

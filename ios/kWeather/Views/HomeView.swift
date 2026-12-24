@@ -38,21 +38,24 @@ struct HomeView: View {
 
     private static let waitingSky = Sky(top: Sky.rgb(0x74BDF8), bottom: Sky.rgb(0xE6F4FF), daylight: 1)
     private var sky: Sky { model.reading?.sky ?? Self.waitingSky }
+    /// Nobody can see this screen, so nothing on it needs to move.
+    private var isCovered: Bool { showsPlaces || phase == .background }
 
     var body: some View {
         ZStack {
-            // While the day plays the sky changes with every frame by itself.
-            SkyBackground(sky: sky).animation(model.isPlaying ? nil : .smooth(duration: 0.6), value: sky)
+            // While the day plays the sky changes with every frame by itself. But at a full hour the weather may be another one,
+            // and then its colour would jump. So it always follows, only more closely.
+            SkyBackground(sky: sky).animation(.smooth(duration: model.isPlaying ? 0.25 : 0.6), value: sky)
             // Always there, also while a new place is loading, so that there is only ever one object.
             StageLayer(input: model.reading?.object(model.metric) ?? ObjectInput(form: .sunCloud, sky: sky), stage: stage, hinge: hinge, light: light, glass: glass,
                        particles: model.reading.map { SkyParticles(hour: $0.hour, daylight: sky.daylight) } ?? SkyParticles(),
-                       isAsleep: showsPlaces || model.reading == nil || phase == .background)
+                       isAsleep: isCovered || model.reading == nil)
                 .ignoresSafeArea()
                 .opacity(model.reading == nil ? 0 : 1)
                 .accessibilityHidden(true)
             if let r = model.reading {
                 content(r)
-                GlassView(feed: glass, sky: sky).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+                GlassView(feed: glass, sky: sky, isAsleep: isCovered).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
             } else {
                 waiting
             }
