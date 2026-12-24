@@ -142,6 +142,74 @@ public class OpenMeteoTest {
         for (Forecast.Hour h : read(r, moment("14:00")).hours) assertTrue(h.windGust >= h.windSpeed);
     }
 
+    // What the app says has to agree with what it shows
+
+    private static JSONObject steady(double temperature, double uv, int code) throws Exception {
+        JSONObject r = reply();
+        r.getJSONObject("hourly").put("temperature_2m", list(DAYS * 24, temperature, 0)).put("uv_index", list(DAYS * 24, uv, 0)).put("weather_code", list(DAYS * 24, code, 0));
+        return r;
+    }
+
+    private static void says(String topic, double temperature, double uv) throws Exception {
+        String quip = Metric.WEATHER.quip(read(steady(temperature, uv, 0), moment("14:00")).reading(moment("14:00"), false));
+        boolean isThere = false;
+        for (int i = 0; i < 11; i++) isThere |= quip.equals(Talk.line(topic, i));
+        assertTrue(quip, isThere);
+    }
+
+    @Test public void strongSunOnACoolDayIsNotCalledHot() throws Exception {
+        says("clear cold", 8, 9);
+        says("clear mild", 15, 9);
+        says("clear hot", 30, 9);
+        says("clear scorching", 33, 3);
+    }
+
+    private static void falls(String word, int code, double temperature) throws Exception {
+        double now = moment("14:00");
+        Forecast f = read(rains(steady(temperature, 0, code), "14:15", "18:00", 2), now);
+        assertEquals(word, f.nextHourWord(f.nextHour, now));
+        Reading.Umbrella u = f.reading(now, false).umbrella();
+        assertEquals("15 min", u.big);
+        assertEquals(word + " starts", u.small);
+        assertEquals(word.equals("Snow"), u.isSnow);
+    }
+
+    @Test public void theConditionDecidesBetweenSnowAndRain() throws Exception {
+        falls("Snow", 73, 2);
+        falls("Rain", 66, -1);
+        falls("Snow", 3, 0);
+        falls("Rain", 3, 5);
+    }
+
+    @Test public void whatFallsIsDecidedWhenItFalls() throws Exception {
+        double now = moment("13:45");
+        JSONObject r = rains(steady(2, 0, 3), "14:15", "18:00", 2);
+        for (int i = 15; i <= 20; i++) set(r, "weather_code", i, 73);
+        Forecast f = read(r, now);
+        assertEquals("Snow", f.nextHourWord(f.nextHour, now));
+        assertEquals("Snow starts", f.reading(now, false).umbrella().small);
+    }
+
+    @Test public void aWholeDayShowsTheConditionOfTheList() throws Exception {
+        JSONObject r = reply();
+        for (int i = 24; i < 48; i++) if (i < 37 || i > 39) { set(r, "weather_code", i, 61); set(r, "precipitation", i, 1); }
+        Forecast f = read(r, moment("14:00"));
+        double noon = f.days.get(1).start + 13 * 3600;
+        Reading tomorrow = f.readingOfDay(1, false);
+        assertEquals(Condition.RAIN, f.days.get(1).condition);
+        assertEquals(Condition.RAIN, tomorrow.hour.condition);
+        assertTrue(tomorrow.isDay);
+        // The forecast itself stays as it is.
+        assertEquals(Condition.CLEAR, f.hour(noon).condition);
+    }
+
+    /** Seven hours of each between 7:00 and 21:00. The iPhone app has the same case. */
+    @Test public void equalVotesGoToTheLastInTheAlphabet() throws Exception {
+        JSONObject r = reply();
+        for (int i = 14; i < 24; i++) set(r, "weather_code", i, 3);
+        assertEquals(Condition.CLOUDY, read(r, moment("14:00")).days.get(0).condition);
+    }
+
     // Sunrise and sunset
 
     @Test public void onceTheSunIsDownTheNextDayCounts() throws Exception {

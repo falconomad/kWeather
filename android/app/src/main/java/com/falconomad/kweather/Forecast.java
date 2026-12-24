@@ -18,6 +18,12 @@ final class Forecast {
         double uvIndex;
         Condition condition = Condition.CLOUDY;
 
+        /** What falls, or would fall. The condition knows it best. Without rain or snow in it, the temperature decides. */
+        boolean fallsAsSnow() {
+            if (condition == Condition.SNOW) return true;
+            return condition != Condition.RAIN && condition != Condition.STORM && temperature <= 1;
+        }
+
         /** Numbers glide between hours. The condition changes on the hour. */
         Hour blended(Hour n, double t) {
             Hour h = new Hour();
@@ -79,6 +85,14 @@ final class Forecast {
         return 0;
     }
 
+    /** The word for what falls in the next hour, decided at the moment when it falls. */
+    String nextHourWord(double[] v, double now) {
+        int wait = 0;
+        while (wait < v.length && v[wait] <= 0.1) wait++;
+        Hour hour = hour(now + (wait < v.length ? wait : 0) * 60);
+        return hour != null && hour.fallsAsSnow() ? "Snow" : "Rain";
+    }
+
     /** When rain or snow starts or stops, from one value a minute. */
     static String nextHourText(double[] v, String word) {
         if (v.length == 0) return "";
@@ -96,6 +110,15 @@ final class Forecast {
         Condition now = hours.get(i).condition;
         for (int k = i; k < Math.min(hours.size(), i + 13); k++) if (hours.get(k).condition != now) return hours.get(k).date;
         return 0;
+    }
+
+    /** A whole day in one picture: the light of the early afternoon, with the condition that the list of days shows too. */
+    Reading readingOfDay(int i, boolean fahrenheit) {
+        Day day = days.get(i);
+        double date = day.start + 13 * 3600;
+        Hour known = hour(date), hour = known.blended(known, 0);        // a copy
+        hour.condition = day.condition;
+        return new Reading(hour, day, day.isDaylight(date, hour.uvIndex > 0), this, fahrenheit);
     }
 
     Reading reading(double date, boolean fahrenheit) {

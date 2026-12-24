@@ -59,8 +59,7 @@ final class DaysView extends LinearLayout {
         double peak = 0;
         for (double v : coming) peak = Math.max(peak, v);
         nextHour.setVisibility(peak > 0.1 ? VISIBLE : GONE);
-        Forecast.Hour hour = f.hour(model.now);
-        nextHour.set(coming, peak, hour.temperature <= 1 ? "Snow" : "Rain", ink);
+        nextHour.set(coming, peak, f.nextHourWord(coming, model.now), ink);
         double low = Double.MAX_VALUE, high = -Double.MAX_VALUE;
         for (Forecast.Day d : f.days) { low = Math.min(low, d.low); high = Math.max(high, d.high); }
         while (list.getChildCount() > f.days.size()) list.removeViewAt(list.getChildCount() - 1);

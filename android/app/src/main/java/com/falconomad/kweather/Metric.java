@@ -117,8 +117,8 @@ enum Metric {
                 switch (h.condition) {
                     case CLEAR:
                         if (!r.isDay) return "clear night";
-                        if (r.isHot()) return "clear scorching";
-                        return "clear " + (t < 2 ? "freezing" : t < 11 ? "cold" : t < 20 ? "mild" : t < 28 ? "warm" : "hot");
+                        // The sun can also be angry about the UV index on a cool day. The words are about the warmth.
+                        return "clear " + (t < 2 ? "freezing" : t < 11 ? "cold" : t < 20 ? "mild" : t < 28 ? "warm" : t < 32 ? "hot" : "scorching");
                     case PARTLY:
                         if (!r.isDay) return "partly night";
                         if (t >= 32) return "clear scorching";
