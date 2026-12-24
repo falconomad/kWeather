@@ -16,6 +16,7 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - `Object/LightModel.swift`: where the sun is, for the shadow of the big number. The light on the screen itself is `lightField` in `Object.metal`.
 - `Object/Tilt.swift`: which way is down. Rain slants and drops run that way.
 - `Object/ObjectMotion.swift`: springs, spin and melting between forms.
+- `Object/Figure.swift`: draws the character on a thread of its own, so that text, layout and touches never hold it up.
 - `Shared/OpenMeteoSource.swift`: live weather for testing. Its free tier is non-commercial, so replace it with WeatherKit before release.
 - `Shared/Weather.swift`: `WeatherSource` is the one protocol WeatherKit has to conform to.
 - Places, then "Meet the characters", shows all twelve forms.
@@ -45,11 +46,13 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Stars, rain and snow are in `Sky.metal`.
 
 ## Battery and speed
-- `Object/Pacing.swift` holds these rules. It keeps the pace for 0.3 seconds after a movement, so it doesn't change in the middle of a swing. `ObjectMotion.step` always counts in sixtieths of a second, so movement looks the same at every pace.
+- `Object/Pacing.swift` holds these rules. It keeps the pace for 0.3 seconds after a movement, so it doesn't change in the middle of a swing. `ObjectMotion.step` always counts in 120ths of a second, so movement looks the same at every pace.
 - When the phone gets warm, the object gets no sharper. When it gets hot, it also gets less sharp, in steps.
-- Nobody has touched the app for 45 seconds: 20 pictures a second instead of 30, and 30 instead of 60 for rain and wind.
+- Nobody has touched the app for 45 seconds: the light, rain and snow behind the character get by with half as many pictures. The character keeps its pace.
 - Widgets ask for weather every 30 minutes, at night every 60, and share one request.
-- The object is drawn 30 times a second at rest, and 60 while it moves, blinks or drops fall from it (if the graphics chip has time), the light only 10 times unless it moves. Empty layers are switched off.
+- The character is drawn 60 times a second, also at rest, so that its slow sway is smooth. Under a finger, and until it has come to rest after that, 120 times on phones that can show it (`Support/App-Info.plist` allows it). It falls back to 60 if the graphics chip is too slow for that, and to 30 in Low Power Mode, on a hot phone, or while it holds still with Reduce Motion.
+- The light is drawn only 10 times a second unless it moves. Empty layers are switched off.
+- On the folded lake and in previews the character is part of the whole picture. There the main thread draws it, 30 times a second at rest and 60 while it moves.
 - Drops on the glass: 60 pictures a second, and 30 in the cases of the first line (`GlassFeed.isSlow`).
 - `reach` in `Object.metal` is the area that gets drawn. If a form grows, its limits there must grow too, or its edge is cut off. The Android shaders hold the same numbers.
 - `StageView.adapt` lowers the sharpness only if pictures nearly miss their turn many times in a row, and raises it again.

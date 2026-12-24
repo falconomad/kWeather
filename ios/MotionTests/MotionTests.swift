@@ -41,7 +41,7 @@ private func share(_ form: Form, _ u: ObjectUniforms) -> Double {
         }
         let full = bounce(60)
         #expect(full.max()! > 0.2)
-        for rate in [20.0, 30] {
+        for rate in [20.0, 30, 120] {
             for (a, b) in zip(full, bounce(rate)) { #expect(abs(a - b) < 0.0001) }
         }
     }
@@ -166,6 +166,61 @@ private func share(_ form: Form, _ u: ObjectUniforms) -> Double {
         #expect(settle(&p, lively: true) == 30)
         p.heat = .critical
         #expect(p.sharpest(native: 3) == 2 && p.sharpest(native: 2) == 2)
+    }
+
+    private func follow(_ p: inout Pacing, _ seconds: Double = 1, touched: Bool = false, busy: Bool = false, still: Bool = false, scrolling: Bool = false, fastest: Int = 120) -> Int {
+        for _ in 0..<Int(seconds * 60) { p.stepFigure(1.0 / 60, isTouched: touched, isBusy: busy, isStill: still, isScrolling: scrolling, fastest: fastest) }
+        return p.figureRate
+    }
+
+    @Test func theCharacterSwaysAtSixtyHoweverLongNobodyTouchesIt() {
+        var p = Pacing()
+        #expect(follow(&p) == 60)
+        _ = settle(&p, 60)
+        #expect(p.isResting && follow(&p) == 60)
+        #expect(follow(&p, busy: true) == 60)
+        #expect(follow(&p, still: true) == 30)
+    }
+
+    @Test func aFingerGetsTheFullPaceUntilTheSwingIsOver() {
+        var p = Pacing()
+        #expect(follow(&p, touched: true) == 120)
+        #expect(follow(&p, busy: true) == 120)
+        #expect(follow(&p, 0.2) == 120)
+        #expect(follow(&p, 0.2) == 60)
+        #expect(follow(&p, touched: true, scrolling: true) == 60)
+        #expect(follow(&p, touched: true, fastest: 60) == 60)
+    }
+
+    @Test func theCharacterSlowsDownToSaveEnergy() {
+        var p = Pacing()
+        p.isLowPower = true
+        #expect(follow(&p, touched: true) == 30)
+        p.isLowPower = false
+        p.heat = .serious
+        #expect(follow(&p, touched: true) == 30)
+        p.heat = .nominal
+        #expect(follow(&p, touched: true) == 120)
+    }
+
+    @Test func aSlowChipLosesTheHighestPaceForLongerEachTime() {
+        var p = Pacing()
+        func draw(_ seconds: Double, _ count: Int, canBeCheaper: Bool = false) { for _ in 0..<count { p.figureTook(seconds, canBeCheaper: canBeCheaper) } }
+        #expect(follow(&p, touched: true) == 120)
+        draw(0.009, 23)
+        draw(0.004, 1)
+        draw(0.009, 23)
+        #expect(follow(&p, touched: true) == 120)
+        draw(0.009, 24)
+        #expect(follow(&p, 29, touched: true) == 60)
+        #expect(follow(&p, 2, touched: true) == 120)
+        draw(0.009, 24)
+        #expect(follow(&p, 59, touched: true) == 60)
+        // Less sharp comes before slower.
+        draw(0.02, 200, canBeCheaper: true)
+        #expect(follow(&p, 0.1) == 60)
+        draw(0.02, 60)
+        #expect(follow(&p, 0.1) == 30)
     }
 
     @Test func aSlowChipGivesUpTheExtraDropsForLongerEachTime() {

@@ -230,10 +230,10 @@ struct ObjectMotion {
         if abs(entrance) < 0.002, abs(entranceSpeed) < 0.02 { entrance = 0; entranceSpeed = 0 }
     }
 
-    /// Goes on by `dt` seconds, in steps of a sixtieth. So everything moves in exactly the same way at every pace, also when the pace changes on the way.
+    /// Goes on by `dt` seconds, in steps of a 120th. So everything moves in exactly the same way at every pace, also when the pace changes on the way.
     /// `lean` is how far the phone is tilted sideways, -1...1. It slants the rain.
     mutating func step(_ dt: Double, _ input: ObjectInput, hinge: Double? = nil, role: FoldRole = .leavesSpine, lean: Double = 0) {
-        let count = max(1, Int((dt * 60).rounded()))
+        let count = max(1, Int((dt * 120).rounded()))
         for _ in 0..<count { advance(dt / Double(count), input, hinge: hinge, role: role, lean: lean) }
     }
 

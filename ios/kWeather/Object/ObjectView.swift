@@ -22,8 +22,8 @@ struct ObjectView: UIViewRepresentable {
 /// That is how the same object can travel from one screen to the other, and how its light reaches every edge.
 ///
 /// It draws in two parts. The light fills the screen, but is soft and cheap. The object is sharp and costly, and has
-/// a small view of its own inside the scrolling page. So the system moves it together with the text,
-/// and scrolling never has to wait for a drawing.
+/// a small view of its own inside the scrolling page, and a thread of its own, see `Figure`. So the system moves it
+/// together with the text, and neither has to wait for the other.
 struct StageLayer: UIViewRepresentable {
     var input: ObjectInput
     var stage: Stage
@@ -93,8 +93,8 @@ struct ObjectPad: UIViewRepresentable {
 @MainActor
 enum Studio {
     static let device = MTLCreateSystemDefaultDevice()
-    fileprivate static let queue = device?.makeCommandQueue()
-    fileprivate private(set) static var object: MTLRenderPipelineState?
+    static let queue = device?.makeCommandQueue()
+    private(set) static var object: MTLRenderPipelineState?
     fileprivate private(set) static var light: MTLRenderPipelineState?
     fileprivate private(set) static var sky: MTLRenderPipelineState?
     private(set) static var glass: MTLRenderPipelineState?
@@ -194,17 +194,19 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
     var glass: GlassFeed?
     var particles = SkyParticles()
 
+    /// The movement as it was at the beginning of this round. `figure` has the real one.
     private var motion = ObjectMotion()
     private var last = CACurrentMediaTime(), clock = 0.0
     private let haptic = UIImpactFeedbackGenerator(style: .soft)
     private let snapHaptic = UIImpactFeedbackGenerator(style: .rigid)
 
     /// The object's own view. It lives in the pad, so it scrolls with the page.
-    private let figure = Canvas3D()
+    private let figureView = FigureView()
+    private let figure: Figure
+    private var isTouched = false
     /// How much wider the figure is than the object's frame, so that flames and glow have room to fade.
     private static let margin = 1.75 / 1.34
-    private var sinceFigure = 1.0, isBlank = false
-    private var figureUniforms = ObjectUniforms()
+    private var isBlank = false
 
     /// What was on screen in the last frame, to notice a change of screens.
     private var lastLayout: Stage.Layout?
@@ -218,38 +220,51 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
     /// How long things must go well before it dares to draw sharper again. Twice as long after every setback, so it never swings to and fro.
     private var patience = 120
     private var pacing = Pacing(), sinceCheck = 10.0, lastForm: Form?
+    /// The most pictures a second that this screen can show.
+    private var fastest = 60
     /// The rain, snow and stars that are on screen. They follow `particles` softly.
     private var flow = SkyFlow()
     /// The light changes slowly. It is only drawn again when it would look different.
     private var sinceLight = 1.0, lastLight = SIMD4<Double>(repeating: .infinity)
 
     override init() {
+        figure = Figure(layer: figureView.metal, queue: Studio.queue)
         super.init()
         Studio.warmUp()
-        figure.isPaused = true
-        figure.enableSetNeedsDisplay = false
-        figure.isUserInteractionEnabled = false
-        figure.delegate = self
         preferredFramesPerSecond = 60
         delegate = self
         NotificationCenter.default.addObserver(self, selector: #selector(left), name: UIApplication.didEnterBackgroundNotification, object: nil)
         #if MEASURE
         measureTag = "light"
-        figure.measureTag = "figure"
         #endif
     }
 
     required init(coder: NSCoder) { fatalError("Not used from a storyboard") }
 
-    @objc private func left() { motion.rest() }
+    /// The stage sleeps, and so does the character. It wakes up with the next round of `draw`.
+    override var isPaused: Bool {
+        didSet { if isPaused { figure.run(nil) } }
+    }
+
+    @objc private func left() { change { $0.rest() } }
+
+    /// Fingers, the fold and the weather change the real movement, and the copy in here follows.
+    @discardableResult
+    private func change<T>(_ work: (inout ObjectMotion) -> T) -> T {
+        let result = figure.change(work)
+        motion = figure.now
+        return result
+    }
 
     /// Moves the object into a new place in the layout.
     func settle(in pad: UIView) {
-        guard figure.superview !== pad else { return }
+        guard figureView.superview !== pad else { return }
         // Clear out whatever an earlier stage left here: a second, frozen object and its gestures.
         pad.subviews.forEach { $0.removeFromSuperview() }
         pad.gestureRecognizers?.forEach(pad.removeGestureRecognizer)
-        pad.addSubview(figure)
+        // A finger that was still down can't tell any more when it leaves.
+        if isTouched { isTouched = false; change { $0.release() } }
+        pad.addSubview(figureView)
         attachGestures(to: pad)
     }
 
@@ -303,7 +318,7 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         let isNew = lastLayout != stage.layout || abs(lastWidth - bounds.width) > 60
         let folds = hasFold || hadFold || hinge?.angle != nil
         if isNew && folds {
-            motion.enter()
+            change { $0.enter() }
             haptic.impactOccurred(intensity: 0.5)
             if abs(lastWidth - bounds.width) > 60 { SoundBox.shared.play(bounds.width > lastWidth ? .unfold : .fold, volume: 0.6) }
         }
@@ -335,7 +350,6 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        if view === figure { paintFigure(); return }
         #if MEASURE
         let start = CACurrentMediaTime()
         defer { Measure.drew("stage", since: start) }
@@ -343,10 +357,11 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         guard let window, convert(bounds, to: window).intersects(window.bounds) else {
             if preferredFramesPerSecond != 6 { preferredFramesPerSecond = 6 }
             last = CACurrentMediaTime()
+            figure.run(nil)
             return
         }
         // Wait for the layout to say where the object belongs.
-        if let stage, (stage.pad?.window == nil || (stage.pad?.bounds.width ?? 0) < 2) { return }
+        if let stage, (stage.pad?.window == nil || (stage.pad?.bounds.width ?? 0) < 2) { figure.run(nil); return }
         let now = CACurrentMediaTime(), dt = Self.evenStep(now - last)
         last = now
         if !input.calm { clock += dt }
@@ -359,27 +374,43 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         let down = isWet || flow.isFalling ? Tilt.shared.down(for: window.windowScene?.interfaceOrientation ?? .portrait) : SIMD2(0, 1)
         // While the page scrolls, a phone without time to spare keeps the object as it is. It still moves with the page.
         let isScrolling = stage?.isScrolling ?? false, holds = isScrolling && gpuTime > 0.006
-        if !holds {
-            let followsHinge = stage?.fold != nil
-            motion.step(dt, input, hinge: stage == nil ? nil : hinge?.angle, role: followsHinge ? .followsHinge : .leavesSpine, lean: down.x)
-            if motion.takeSnap() { snapHaptic.impactOccurred(); splash(10) }
-            if stage != nil { pour(down.x, dt) }
-            if motion.takeShake() { splash(7) }
-            if let loudness = motion.takeThunder() { SoundBox.shared.play(.thunder, volume: Float(loudness), pitch: loudness < 1 ? -3 : 0) }
+        var cue = Figure.Cue(input: input, hinge: stage == nil ? nil : hinge?.angle, role: stage?.fold != nil ? .followsHinge : .leavesSpine, lean: down.x)
+        cue.isHeld = holds
+        cue.pipeline = Studio.object
+        if isWhole {
+            if !holds { figure.play(dt, cue) }
+        } else {
+            place(&cue)
+            figure.direct(cue)
         }
-        let pours = motion.isPouring && !input.calm && pacing.affordsDrops(chip: gpuTime)
-        let isLively = motion.isBusy || pours || (!input.calm && (input.form == .pinwheel || motion.isBlinking))
+        motion = figure.now
+        if !holds {
+            let news = change { (snap: $0.takeSnap(), shake: $0.takeShake(), thunder: $0.takeThunder()) }
+            if news.snap { snapHaptic.impactOccurred(); splash(10) }
+            if stage != nil { pour(down.x, dt) }
+            if news.shake { splash(7) }
+            if let loudness = news.thunder { SoundBox.shared.play(.thunder, volume: Float(loudness), pitch: loudness < 1 ? -3 : 0) }
+        }
+        var isLively = motion.isBusy
+        if isWhole, !input.calm {
+            let pours = motion.isPouring && pacing.affordsDrops(chip: gpuTime)
+            isLively = isLively || pours || input.form == .pinwheel || motion.isBlinking
+        }
         pace(isLively: isLively, isScrolling: isScrolling, dt)
         shareLight()
 
         if isWhole {
-            figure.isHidden = true
+            figureView.isHidden = true
+            figure.run(nil)
             if !holds { drawWhole() }
         } else {
+            for seconds in figure.takeTimes() {
+                pacing.figureTook(seconds, canBeCheaper: sharpness > 2)
+                adapt(seconds, rate: min(60, pacing.figureRate))
+            }
+            runFigure()
             sinceLight += dt
-            if needsLight(isLively) { drawLight() }
-            sinceFigure += dt
-            if !holds, sinceFigure > 0.030 || (isLively && !isScrolling) { drawFigure() }
+            if needsLight() { drawLight() }
         }
     }
 
@@ -407,11 +438,14 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<ObjectUniforms>.stride, index: 0)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             self.drawParticles(encoder)
-        }, done: { [weak self] seconds in self?.adapt(seconds) })
+        }, done: { [weak self] seconds in
+            guard let self else { return }
+            adapt(seconds, rate: preferredFramesPerSecond)
+        })
     }
 
     /// Rain needs every frame, and so does light that moves. At rest ten times a second is plenty for rays that drift as slowly as clouds.
-    private func needsLight(_ isLively: Bool) -> Bool {
+    private func needsLight() -> Bool {
         let place = placement
         let x: Double = Double(place.centre.x) + motion.light.x * 100, y: Double = Double(place.centre.y) + motion.light.y * 100
         let now = SIMD4<Double>(x, y, motion.gone, Double(place.half))
@@ -468,12 +502,13 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         draw(2, flow.snow)
     }
 
-    private func drawFigure() {
+    /// Puts the figure's view in its place, and tells the figure how large everything is in there.
+    private func place(_ cue: inout Figure.Cue) {
         guard let pad = stage?.pad else { return }
         let side = max(2, (min(pad.bounds.width, pad.bounds.height) * CGFloat(Self.margin)).rounded(.up)), place = placement
         let size = CGSize(width: side, height: side)
-        if figure.isHidden { figure.isHidden = false }
-        if figure.bounds.size != size { figure.bounds.size = size }
+        if figureView.isHidden { figureView.isHidden = false }
+        if figureView.bounds.size != size { figureView.bounds.size = size }
         var centre = convert(place.centre, to: pad)
         if motion.gone == 0, stage?.isScrolling == false, let window {
             // Between two pixels everything would look soft. So the picture sits exactly on the pixels of the screen.
@@ -481,28 +516,17 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
             centre.x += (corner.x * pixel).rounded() / pixel - corner.x
             centre.y += (corner.y * pixel).rounded() / pixel - corner.y
         }
-        if figure.center != centre { figure.center = centre }
-        // Scrolled away: nothing to draw.
-        guard convert(figure.bounds, from: figure).intersects(bounds) else { return }
-
-        figure.fit(size, sharpness: sharpness)
-        let scale = Double(figure.drawableSize.width / side)
-        let spot = setting(scale, CGPoint(x: side / 2, y: side / 2), size)
-        figureUniforms = motion.uniforms(spot, input)
-        figureUniforms.slot.w = 1
-        sinceFigure = 0
-        figure.draw()                   // calls paintFigure with a fresh drawable
+        if figureView.center != centre { figureView.center = centre }
+        figureView.fit(side, sharpness: sharpness)
+        cue.side = Double(side)
+        cue.half = Double(place.half)
+        cue.pressesSideways = stage?.layout == .pages
     }
 
-    private func paintFigure() {
-        guard let pipeline = Studio.object else { return }
-        var uniforms = figureUniforms
-        figure.paint({ encoder in
-            encoder.setRenderPipelineState(pipeline)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<ObjectUniforms>.stride, index: 0)
-            encoder.setVertexBytes(&uniforms, length: MemoryLayout<ObjectUniforms>.stride, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        }, done: { [weak self] seconds in self?.adapt(seconds) })
+    /// Scrolled away, there is nothing to draw. While the object comes or goes it may start out of sight.
+    private func runFigure() {
+        let isSeen = motion.gone != 0 || convert(figureView.bounds, from: figureView).intersects(bounds)
+        figure.run(isSeen ? pacing.figureRate : nil)
     }
 
     /// Sets the pace that `Pacing` finds right.
@@ -513,6 +537,7 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
             sinceCheck = 0
             let info = ProcessInfo.processInfo
             pacing.isLowPower = info.isLowPowerModeEnabled
+            fastest = window?.windowScene?.screen.maximumFramesPerSecond ?? 60
             pacing.heat = Pacing.Heat(rawValue: info.thermalState.rawValue) ?? .nominal
             let sharpest = CGFloat(pacing.sharpest(native: Double(max(2, traitCollection.displayScale))))
             if sharpness > sharpest { sharpness = sharpest; resize() }
@@ -520,6 +545,7 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         if isScrolling || input.form != lastForm || motion.gone != 0 { pacing.wake() }
         lastForm = input.form
         pacing.step(dt, isLively: isLively, isScrolling: isScrolling, isFalling: flow.isFalling)
+        pacing.stepFigure(dt, isTouched: isTouched, isBusy: motion.isBusy, isStill: input.calm, isScrolling: isScrolling, fastest: fastest)
         let wanted = pacing.rate
         if preferredFramesPerSecond != wanted {
             preferredFramesPerSecond = wanted
@@ -534,12 +560,13 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
     ///
     /// A phone that has little to do slows its graphics chip down, and then each picture takes longer. That is no reason to
     /// draw less sharply. It only counts when a picture nearly misses its turn, many times in a row. And it can recover.
-    private func adapt(_ seconds: Double) {
+    private func adapt(_ seconds: Double, rate: Int) {
         gpuTime = gpuTime == 0 ? seconds : gpuTime * 0.9 + seconds * 0.1
         #if !targetEnvironment(simulator)
-        let turn = 1 / Double(max(preferredFramesPerSecond, 1)), native = CGFloat(pacing.sharpest(native: Double(max(2, traitCollection.displayScale))))
+        let turn = 1 / Double(max(rate, 1)), native = CGFloat(pacing.sharpest(native: Double(max(2, traitCollection.displayScale))))
         late = seconds > turn * 0.75 ? late + 1 : 0
-        early = seconds < turn * 0.3 ? early + 1 : 0
+        // One step sharper costs up to half as much again. It must still fit.
+        early = seconds < turn * 0.45 ? early + 1 : 0
         if late > 30, sharpness > 2 {
             sharpness = max(2, sharpness - 0.5)
             patience = min(20_000, max(900, patience * 2))
@@ -591,9 +618,13 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         switch press.state {
         case .began:
             pacing.wake()
-            motion.touch(at: point(press.location(in: self)))
+            isTouched = true
+            let place = point(press.location(in: self))
+            change { $0.touch(at: place) }
             haptic.prepare()
-        case .ended, .cancelled, .failed: motion.release()
+        case .ended, .cancelled, .failed:
+            isTouched = false
+            change { $0.release() }
         default: break
         }
     }
@@ -604,7 +635,8 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
         switch pan.state {
         case .began, .changed:
             let d = pan.translation(in: self)
-            motion.drag(to: point(pan.location(in: self)), by: SIMD2(Double(d.x), Double(d.y)), unit: Double(placement.half / 1.34))
+            let place = point(pan.location(in: self)), unit = Double(placement.half / 1.34)
+            change { $0.drag(to: place, by: SIMD2(Double(d.x), Double(d.y)), unit: unit) }
             pan.setTranslation(.zero, in: self)
             // Shaking the cloud throws water across the screen, the way you move it.
             shaken += Double(hypot(d.x, d.y))
@@ -614,15 +646,14 @@ final class StageView: Canvas3D, MTKViewDelegate, UIGestureRecognizerDelegate {
                 if isRaining { SoundBox.shared.play(.plink, volume: 0.5) }
             }
         default:
-            motion.release()
+            change { $0.release() }
             shaken = 0
             if hypot(v.x, v.y) > 450 { splash(9, CGVector(dx: v.x, dy: v.y)) }
         }
     }
 
     @objc private func tapped() {
-        motion.tap()
-        motion.release()
+        change { $0.tap(); $0.release() }
         // The storm answers with its own lightning.
         if input.form != .storm {
             let voice = input.form.voice(isHot: input.isHot)

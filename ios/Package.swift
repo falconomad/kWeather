@@ -10,7 +10,7 @@ let package = Package(
                 exclude: ["ForecastTests", "MotionTests", "Support", "kWeatherWidgets", "tools", "README.md", "kWeather.xcodeproj",
                           "kWeather/AppModel.swift", "kWeather/Measure.swift", "kWeather/kWeatherApp.swift",
                           "kWeather/Object/Glass.metal", "kWeather/Object/Object.metal", "kWeather/Object/Sky.metal",
-                          "kWeather/Object/GlassView.swift", "kWeather/Object/LightModel.swift", "kWeather/Object/ObjectView.swift", "kWeather/Object/Tilt.swift",
+                          "kWeather/Object/Figure.swift", "kWeather/Object/GlassView.swift", "kWeather/Object/LightModel.swift", "kWeather/Object/ObjectView.swift", "kWeather/Object/Tilt.swift",
                           "kWeather/Views/DayCurve.swift", "kWeather/Views/DetailSections.swift", "kWeather/Views/Fold.swift", "kWeather/Views/HomeView.swift", "kWeather/Views/PlacesView.swift",
                           "kWeather/Assets.xcassets", "kWeather/Services", "kWeather/Sounds", "kWeather/PrivacyInfo.xcprivacy"],
                 sources: ["Shared", "kWeather/Object/ObjectMotion.swift", "kWeather/Object/Pacing.swift", "kWeather/Views/SkyParticles.swift"]),
