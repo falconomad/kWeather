@@ -11,13 +11,24 @@ enum WeatherCache {
         return folder
     }()
 
+    /// What was read last. Several widgets wake up together and ask for the same place, so it is only worked out once for all of them.
+    /// Not for longer than half a minute, because the line of the next hour begins at the moment of reading.
+    private struct Last { var file: URL, date: Date, read: Date, forecast: Forecast }
+    private static var last: Last?
+    private static let lock = NSLock()
+
     /// The stored forecast and when it was fetched, if it is younger than `age` seconds.
     static func stored(_ latitude: Double, _ longitude: Double, younger age: TimeInterval) -> Forecast? {
         let file = file(latitude, longitude)
+        lock.lock()
+        defer { lock.unlock() }
         guard let date = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date,
-              Date.now.timeIntervalSince(date) < age, let data = try? Data(contentsOf: file),
+              Date.now.timeIntervalSince(date) < age else { return nil }
+        if let last, last.file == file, last.date == date, Date.now.timeIntervalSince(last.read) < 30 { return last.forecast }
+        guard let data = try? Data(contentsOf: file),
               var forecast = try? OpenMeteoSource.decode(data, now: .now) else { return nil }
         forecast.fetched = date
+        last = Last(file: file, date: date, read: .now, forecast: forecast)
         return forecast
     }
 

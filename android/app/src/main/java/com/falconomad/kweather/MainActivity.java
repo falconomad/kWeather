@@ -142,6 +142,7 @@ public final class MainActivity extends Activity implements HomeView.Host, Place
     @Override protected void onStop() {
         super.onStop();
         leftAt = System.currentTimeMillis();
+        home.leave();
         SoundBox.get(this).hush();
     }
 

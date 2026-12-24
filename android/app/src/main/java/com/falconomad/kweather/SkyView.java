@@ -13,11 +13,12 @@ final class SkyView extends View {
     private final Paint paint = new Paint(Paint.DITHER_FLAG);
     private Sky from = Sky.WAITING, to = Sky.WAITING, shown = Sky.WAITING;
     private ValueAnimator animator;
+    private long lastFollow;
 
     SkyView(Context c) { super(c); }
 
     void show(Sky sky, boolean gently) {
-        if (sky.sameAs(to)) return;
+        if (sky.sameAs(to) && (shown.sameAs(to) || (animator != null && animator.isRunning()))) return;
         if (animator != null) animator.cancel();
         from = shown;
         to = sky;
@@ -29,6 +30,26 @@ final class SkyView extends View {
             fit();
         });
         animator.start();
+    }
+
+    /**
+     * For every picture while the day plays. At a full hour the weather may be another one, and then its colour would jump.
+     * So the sky follows a little behind.
+     */
+    void follow(Sky sky) {
+        if (animator != null) animator.cancel();
+        long now = System.nanoTime();
+        shown = close(shown, sky, (now - lastFollow) / 1e9);
+        lastFollow = now;
+        to = sky;
+        fit();
+    }
+
+    /** The colours after `dt` seconds on the way to a goal that may move as well. */
+    static Sky close(Sky from, Sky goal, double dt) {
+        float share = (float) (1 - Math.exp(-Math.min(0.05, dt) * 14));
+        Sky next = new Sky(Sky.blend(from.top, goal.top, share), Sky.blend(from.bottom, goal.bottom, share), goal.daylight);
+        return next.sameAs(goal) ? goal : next;
     }
 
     private void fit() {

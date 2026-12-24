@@ -21,13 +21,18 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Places, then "Meet the characters", shows all twelve forms.
 
 ## Tests
-`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for that. The tests never go online: they build their replies in `ForecastTests/SampleReply.swift` or read real ones saved in `ForecastTests/Samples` (weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0).
+`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for tests. The tests never go online: they build their replies in `ForecastTests/SampleReply.swift` or read real ones saved in `ForecastTests/Samples` (weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0).
+
+`MotionTests` plays the movement without a screen: a bounce is the same at every pace, the pace doesn't change in the middle of one, forms melt back without a jump, and rain comes and goes drop by drop.
+
+## Measuring
+`tools/measure.sh simulator <id>` or `tools/measure.sh phone <id> <team>` builds a separate app, "kWeather measure", with weather made up for each scene. It writes pictures a second, late pictures, processor time, graphics time and memory for each one. `Measure.swift` is left out of the normal app. Compare two versions on the same device, one after the other. The simulator says nothing about battery or heat, and little about a phone's graphics chip.
 
 ## Widgets
 `kWeatherWidgets` is a second target. `Shared` belongs to both.
 - Now (small, medium, large, tall), Next hours, Umbrella, One measure, Now and tomorrow (a pair for iPhone Duo), Lock Screen.
-- `LiveCharacter.swift` explains how they move: clocks with special fonts work as shutters. Once in 20 seconds the one still picture sways by a degree, and every 10 seconds a small picture of the eyes blinks. Only public features are used. iOS stops a widget at 30 MB, so keep the pictures few. While it rains or snows, thin lines or flakes fall behind the character instead of the sway: `Falling.swift` lowers one tall letter with many clocks in front of it, whose fonts `tools/fallfont.py` makes. No drops belong in the pictures of the clouds. Everything holds still in Low Power Mode, with Reduce Motion, on the dimmed Always-On screen, and when Animate is off in the settings of the widget.
-- The pictures in `Characters.xcassets` are made from `Object.metal`. If a character changes there, they must be made again.
+- `LiveCharacter.swift` explains how they move: clocks with special fonts work as shutters. Only the eyes move: they blink every 10 seconds. Drops are part of the picture and hold still. Nothing should fall, turn or fly in a widget: an iPhone draws its clocks at most about 20 times a second, and that stutters. Only public features are used. iOS stops a widget at 30 MB, so keep the pictures few. Everything holds still in Low Power Mode, with Reduce Motion, on the dimmed Always-On screen, and when Animate is off in the settings of the widget.
+- The pictures in `Characters.xcassets` are made from `Object.metal`. If a character changes there, they must be made again. The drops under the clouds were placed by hand, so that they stand evenly.
 - App and widgets share places and unit through the App Group in `Support/kWeather.entitlements`. If you change the bundle identifier, change it there too.
 
 ## Sounds
@@ -40,9 +45,11 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Stars, rain and snow are in `Sky.metal`.
 
 ## Battery and speed
+- `Object/Pacing.swift` holds these rules. It keeps the pace for 0.3 seconds after a movement, so it doesn't change in the middle of a swing. `ObjectMotion.step` always counts in sixtieths of a second, so movement looks the same at every pace.
+- When the phone gets warm, the object gets no sharper. When it gets hot, it also gets less sharp, in steps.
 - Nobody has touched the app for 45 seconds: 20 pictures a second instead of 30, and 30 instead of 60 for rain and wind.
 - Widgets ask for weather every 30 minutes, at night every 60, and share one request.
-- The object is drawn 30 times a second at rest and 60 while it moves, the light only 10 times unless it moves. Empty layers are switched off.
+- The object is drawn 30 times a second at rest, and 60 while it moves, blinks or drops fall from it (if the graphics chip has time), the light only 10 times unless it moves. Empty layers are switched off.
 - Drops on the glass: 60 pictures a second, and 30 in the cases of the first line (`GlassFeed.isSlow`).
 - `reach` in `Object.metal` is the area that gets drawn. If a form grows, its limits there must grow too, or its edge is cut off. The Android shaders hold the same numbers.
 - `StageView.adapt` lowers the sharpness only if pictures nearly miss their turn many times in a row, and raises it again.

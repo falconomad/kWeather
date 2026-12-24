@@ -62,16 +62,6 @@ struct SideIntent: PlacedIntent {
     @Parameter(title: "Animate", default: true) var isLive: Bool
 }
 
-/// A tap on the character: it does its trick right away. The app stays closed.
-struct PokeIntent: AppIntent {
-    static let title: LocalizedStringResource = "Tickle the weather"
-    static let isDiscoverable: Bool = false
-    func perform() async throws -> some IntentResult {
-        UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "poked")
-        return .result()
-    }
-}
-
 // MARK: Data
 
 struct WeatherEntry<Choice: PlacedIntent>: TimelineEntry {
@@ -99,18 +89,18 @@ struct WeatherProvider<Choice: PlacedIntent>: AppIntentTimelineProvider {
         guard let (id, weather) = await forecast(choice) else {
             return Timeline(entries: [entry(nil, choice, "current", .now)], policy: .after(.now + 900))
         }
-        // Only one entry at a time, because memory is short.
-        return Timeline(entries: [entry(weather, choice, id, .now)], policy: .after(.now + pause))
+        // One living entry, because memory is short. The others are only seen when iOS takes much longer than asked to come back:
+        // then the widget still goes on to the right hour, with a character that holds still.
+        let now = Date.now, late = [40.0 * 60, 100 * 60].map { entry(weather, choice, id, now + pause + $0, isStill: true) }
+        return Timeline(entries: [entry(weather, choice, id, now)] + late, policy: .after(now + pause))
     }
 
     /// Half an hour by day. At night, while most phones lie still, an hour is enough.
     private var pause: TimeInterval { Calendar.current.component(.hour, from: .now) < 6 ? 3600 : 1800 }
 
     private func entry(_ weather: Forecast?, _ choice: Choice, _ id: String, _ date: Date, isStill: Bool = false) -> WeatherEntry<Choice> {
-        // Rounds begin at full twenty seconds everywhere. After a tap the next round begins at once.
-        var clock = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 20).rounded(.down) * 20 - 600)
-        let poked = UserDefaults.standard.double(forKey: "poked")
-        if abs(date.timeIntervalSince1970 - poked) < 4 { clock = date + 0.7 - 600 }
+        // Rounds begin at full twenty seconds everywhere.
+        let clock = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 20).rounded(.down) * 20 - 600)
         return WeatherEntry(date: date, choice: choice, placeID: id, reading: weather?.reading(at: date, unit: SharedStore.unit),
                             clock: clock, isLive: !isStill && choice.isLive && !ProcessInfo.processInfo.isLowPowerModeEnabled)
     }

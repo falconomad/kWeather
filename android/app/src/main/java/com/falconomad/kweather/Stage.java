@@ -42,9 +42,12 @@ final class Stage {
 
     private final ObjectMotion motion = new ObjectMotion();
     private static final double MARGIN = 1.75 / 1.34;
-    private double clock, sinceFigure = 1, sinceLight = 1, untouched, sinceCheck = 10;
+    private double clock, sinceFigure = 1, sinceLight = 1, sinceCheck = 10;
+    private final Pace pace = new Pace();
+    /** The rain, snow and stars that are on screen. They follow `particles` softly. */
+    private final Particles.Flow flow = new Particles.Flow();
     private double lastX, lastY, lastGone, lastHalf, saidX, saidY;
-    private boolean isBlank, saves;
+    private boolean isBlank;
     private Form lastForm;
     private double shaken, poured;
     private Layout lastLayout;
@@ -54,9 +57,6 @@ final class Stage {
     private final double sharpest;
     private double gpuTime;
     private int late, early, patience = 45;
-    private int rate = 60;
-    /** The phone saves energy, or nobody has touched it for a while. */
-    private boolean isSlow;
 
     Stage(Context context) {
         this.context = context;
@@ -119,17 +119,19 @@ final class Stage {
     }
 
     /** Pictures a second that make sense right now. */
-    int rate() { return rate; }
+    int rate() { return pace.rate(); }
     /** The same for the drops on the glass. None while it is dry. */
-    int glassRate() { return glass == null || !glass.isAwake() ? 0 : isSlow ? 30 : 60; }
+    int glassRate() { return glass == null || !glass.isAwake() ? 0 : pace.isSlow() ? 30 : 60; }
 
     /** Called for every picture of the screen, at most `rate()` times a second. */
     void step(double dt) {
         if (light.getWidth() == 0 || pad.getWidth() < 2 || !pad.isAttachedToWindow()) return;
         noticeNewScreen();
-        boolean isWet = input.form == Form.RAIN || input.form == Form.STORM || input.form == Form.SNOWFLAKE || particles.falling > 0;
+        flow.step(dt, particles, input.calm);
+        boolean isWet = input.form == Form.RAIN || input.form == Form.STORM || input.form == Form.SNOWFLAKE || flow.isFalling();
         senses.wantTilt(isWet && !input.calm);
         double lean = isWet ? senses.downX() : 0;
+        // After an hour everything in the sky is exactly where it began, so its clock can start again unseen. sky.vert.glsl counts on it.
         if (!input.calm) clock = (clock + dt) % 3600;
 
         // While the page scrolls, a phone without time to spare keeps the object as it is. It still moves with the page.
@@ -142,7 +144,8 @@ final class Stage {
             double thunder = motion.takeThunder();
             if (thunder > 0) sounds.play(SoundBox.Sound.THUNDER, (float) thunder, thunder < 1 ? -3 : 0, -1);
         }
-        boolean isLively = motion.isBusy() || (input.form == Form.PINWHEEL && !input.calm);
+        boolean pours = motion.isPouring() && !input.calm && pace.affordsDrops(gpuTime);
+        boolean isLively = motion.isBusy() || pours || (!input.calm && (input.form == Form.PINWHEEL || motion.isBlinking()));
         pace(isLively, dt);
         place();
         if (onLight != null && Math.abs(motion.lightX - saidX) + Math.abs(motion.lightY - saidY) > 0.003) onLight.moved(saidX = motion.lightX, saidY = motion.lightY);
@@ -189,7 +192,7 @@ final class Stage {
     private boolean needsLight() {
         double lx = x + motion.lightX * 100, ly = y + motion.lightY * 100, gone = motion.gone();
         boolean moves = Math.abs(lx - lastX) + Math.abs(ly - lastY) + Math.abs(gone - lastGone) * 100 + Math.abs(half - lastHalf) >= 0.25;
-        if (!moves && !(particles.falling > 0 && !input.calm) && motion.morph >= 1 && !motion.isFlashing() && sinceLight <= 0.098) return false;
+        if (!moves && !flow.isFalling() && motion.morph >= 1 && !motion.isFlashing() && sinceLight <= 0.098) return false;
         lastX = lx;
         lastY = ly;
         lastGone = gone;
@@ -200,12 +203,12 @@ final class Stage {
     private static boolean shines(Form f) { return f.isLight() || f == Form.STORM; }
 
     private void drawLight() {
-        boolean shines = shines(motion.from) || shines(motion.to), isEmpty = !shines && particles.falling == 0 && particles.stars == 0;
+        boolean shines = shines(motion.from) || shines(motion.to), isEmpty = !shines && flow.isEmpty();
         if (isEmpty && isBlank) { sinceLight = 0; return; }       // nothing to see, nothing to pay for
         light.setAlpha(isEmpty ? 0 : 1);
         double w = light.getWidth() / density, h = light.getHeight() / density;
         // Light alone is so soft that one pixel per point is enough. Stars and rain need a little more.
-        double scale = particles.falling == 0 && particles.stars == 0 ? 1 : 1.5;
+        double scale = flow.isEmpty() ? 1 : 1.5;
         float[] u = new float[ObjectMotion.FLOATS];
         motion.uniforms(u, spot(x, y, w, h, scale), input);
         Rain rain = new Rain();
@@ -217,12 +220,12 @@ final class Stage {
 
     /** What falls or twinkles, as it was when the picture was ordered. */
     private final class Rain {
-        final Particles now = particles;
-        final int falling = input.calm ? 0 : particles.falling;
+        final float rain = (float) flow.rain, snow = (float) flow.snow, stars = (float) flow.stars, wind = (float) flow.wind;
         final float width = light.getWidth() / density, height = light.getHeight() / density, time = (float) clock, lean = (float) senses.lean;
         void draw(Painter p) {
-            if (now.stars > 0) p.particles(0, Particles.STARS, width, height, time, lean, now.wind, now.stars);
-            p.particles(now.isSnow ? 2 : 1, falling, width, height, time, lean, now.wind, now.stars);
+            if (stars > 0) p.particles(0, Particles.STARS, width, height, time, lean, wind, stars);
+            p.particles(1, rain, width, height, time, lean, wind, stars);
+            p.particles(2, snow, width, height, time, lean, wind, stars);
         }
     }
 
@@ -246,25 +249,24 @@ final class Stage {
         if (figure.paint(sharpness, (p, w, h) -> p.object(u), this::adapt)) sinceFigure = 0;
     }
 
-    /** 60 pictures a second while something moves, 30 at rest, and less when the phone needs to save energy or lies on the table. */
+    /** Tells `Pace` what is going on. */
     private void pace(boolean isLively, double dt) {
         sinceCheck += dt;
         if (sinceCheck > 2) {
             sinceCheck = 0;
-            saves = power.isPowerSaveMode() || (Build.VERSION.SDK_INT >= 29 && power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_SEVERE);
+            pace.heat = Build.VERSION.SDK_INT >= 29 ? power.getCurrentThermalStatus() : 0;
+            pace.saves = power.isPowerSaveMode() || pace.heat >= PowerManager.THERMAL_STATUS_SEVERE;
+            sharpness = Math.min(sharpness, pace.sharpest(sharpest));
         }
-        if (isScrolling || input.form != lastForm || motion.gone() != 0) untouched = 0;
+        if (isScrolling || input.form != lastForm || motion.gone() != 0) pace.wake();
         lastForm = input.form;
-        untouched += dt;
-        boolean isResting = untouched > 45, fast = isLively || isScrolling || (particles.falling > 0 && !input.calm);
-        isSlow = saves || isResting;
-        rate = fast ? (isSlow && !isScrolling ? 30 : 60) : (isSlow ? 20 : 30);
+        pace.step(dt, isLively, isScrolling, flow.isFalling());
     }
 
     /** Keeps the animation smooth on slower phones, and makes it sharper on faster ones. */
     private void adapt(double seconds) {
         gpuTime = gpuTime == 0 ? seconds : gpuTime * 0.9 + seconds * 0.1;
-        double turn = 1.0 / Math.max(rate, 1);
+        double turn = 1.0 / Math.max(pace.rate(), 1), sharpest = pace.sharpest(this.sharpest);
         late = seconds > turn * 0.7 ? late + 1 : 0;
         // A sharper picture has more pixels. It only gets one if that would still be ready in good time.
         double next = Math.min(sharpest, sharpness + 0.5), cost = seconds * (next * next) / (sharpness * sharpness);
@@ -273,7 +275,7 @@ final class Stage {
             sharpness = Math.max(1.25, sharpness - 0.5);
             // Twice as long after every setback, so it never swings to and fro.
             patience = Math.min(20_000, Math.max(900, patience * 2));
-        } else if (early > patience && sharpness < sharpest) {
+        } else if (early > patience && sharpness < sharpest && pace.maySharpen()) {
             sharpness = next;
         } else {
             return;
@@ -316,7 +318,7 @@ final class Stage {
         private float sceneY(float vy) { return (float) ((y - (vy + a[1] - b[1]) / density) / half * 1.34); }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
-            untouched = 0;
+            pace.wake();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: {
                     downX = px = e.getX();
@@ -390,4 +392,6 @@ final class Stage {
     }
 
     void sleep() { senses.wantTilt(false); }
+    /** The app has left the screen. */
+    void rest() { motion.rest(); }
 }

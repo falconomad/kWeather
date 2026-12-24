@@ -2,10 +2,10 @@ name: iPhone forecast tests
 
 on:
   pull_request:
-    paths: ["ios/Shared/**", "ios/ForecastTests/**", "ios/Package.swift", ".github/workflows/ios-tests.yml"]
+    paths: ["ios/Shared/**", "ios/ForecastTests/**", "ios/MotionTests/**", "ios/kWeather/Object/**", "ios/kWeather/Views/SkyParticles.swift", "ios/Package.swift", ".github/workflows/ios-tests.yml"]
   push:
     branches: [main]
-    paths: ["ios/Shared/**", "ios/ForecastTests/**", "ios/Package.swift", ".github/workflows/ios-tests.yml"]
+    paths: ["ios/Shared/**", "ios/ForecastTests/**", "ios/MotionTests/**", "ios/kWeather/Object/**", "ios/kWeather/Views/SkyParticles.swift", "ios/Package.swift", ".github/workflows/ios-tests.yml"]
 
 permissions:
   contents: read

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A blink, once in ten seconds. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@android:color/transparent" android:duration="2000" />
+    <item android:duration="90"><inset android:insetLeft="43.038%" android:insetTop="47.178%" android:insetRight="37.553%" android:insetBottom="44.018%" android:drawable="@drawable/eyes_sunhot_half" /></item>
+    <item android:duration="110"><inset android:insetLeft="43.038%" android:insetTop="47.178%" android:insetRight="37.553%" android:insetBottom="44.018%" android:drawable="@drawable/eyes_sunhot_shut" /></item>
+    <item android:duration="90"><inset android:insetLeft="43.038%" android:insetTop="47.178%" android:insetRight="37.553%" android:insetBottom="44.018%" android:drawable="@drawable/eyes_sunhot_half" /></item>
+    <item android:drawable="@android:color/transparent" android:duration="7710" />
+</animation-list>

@@ -2,55 +2,14 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-// How a widget can move all the time
+// What moves in a widget: only the eyes. Once in ten seconds they blink. The sleepy ones peek instead, once in twenty.
 //
-// A widget is a still picture. Only one thing in it lives by itself: a clock (`Text(date, style: .timer)`), which iOS
-// redraws every second. So here the clocks have special fonts, in which some digits are a full square and all others are
-// nothing. Such a clock is a shutter that opens and closes on time, without waking up the app.
+// Nothing travels or turns. Falling rain and a slow sway were tried in many ways and always stuttered: an iPhone draws clocks
+// in a widget at most every 50 ms (seen in screen recordings, iOS 27), and there is no other way to keep something moving.
 //
-// iOS gives a widget very little memory, and every clock costs a little power. So there is one sharp picture of each
-// character. It is shown again a hair tilted for the sway, which costs no memory, and a blink adds a small picture of the eyes.
-//
-//   once in 20 seconds   a tiny sway to and fro that takes two seconds
-//   once in 10 seconds   a blink. The sleepy ones peek instead, once in 20
-//   while it is wet      snow or rain falls behind the character instead of the sway, see Falling.swift
-//
-// iOS doesn't move all clocks at exactly the same moment. Without a little overlap the character would sometimes be gone
-// for one frame, so every picture stays until the next one has surely arrived.
-
-enum Beat {
-    /// How long a picture waits for the next one.
-    static let overlap = 0.012
-}
-
-/// A tiny sway. The movement is cut into steps of less than a pixel or two, so that it looks smooth with few clocks.
-enum Sway {
-    static let levels = 3, degrees = 1.1, length = 2.0
-
-    /// How far it leans, from -1 to 1. It starts and stops softly, and the way back is a little smaller.
-    static func pose(_ t: Double) -> Double {
-        if t < 0.60 { return Sky.smooth(0, 0.60, t) }
-        if t < 1.30 { return 1 - 1.67 * Sky.smooth(0.60, 1.30, t) }
-        return -0.67 * (1 - Sky.smooth(1.30, 2.0, t))
-    }
-
-    struct Moment { var start: Double, length: Double }
-
-    /// When each step can be seen. The key runs from -3 to 3.
-    static let moments: [Int: [Moment]] = {
-        var found: [Int: [Moment]] = [:], start = 0.0, level = 0
-        let ticks = 1000
-        for i in 1...ticks {
-            let t = length * Double(i) / Double(ticks), now = i == ticks ? Int.max : Int((pose(t) * Double(levels)).rounded())
-            if now != level {
-                found[level, default: []].append(Moment(start: start, length: t - start))
-                start = t
-                level = now
-            }
-        }
-        return found
-    }()
-}
+// The blink can be made of clocks, because nothing travels in it: a clock (`Text(date, style: .timer)`) is redrawn by iOS every
+// second without waking up the app. Here it has a special font, in which some digits are a full square and all others are
+// nothing. So it is a shutter that opens and closes on time, in front of a small picture of the eyes.
 
 /// Who is on stage. The names are those of the pictures in Characters.xcassets.
 enum Cast: String {
@@ -59,7 +18,7 @@ enum Cast: String {
     var sleeps: Bool { self == .snow || self == .moon || self == .mooncloud }
     /// Clouds turn blue at night, like in the app.
     var darkensAtNight: Bool { [.cloud, .rain, .drizzle, .storm, .snow, .wind, .fog].contains(self) }
-    /// Something falls around them.
+    /// There are drops or flakes in their picture.
     var isWet: Bool { [.rain, .drizzle, .storm, .snow].contains(self) }
     var shines: Bool { [.sun, .sunhot, .suncloud, .moon, .mooncloud].contains(self) }
 }
@@ -85,11 +44,10 @@ extension Reading {
 
 enum Shutter: String {
     case once = "KWShutterOnce-Regular"      // open for one second in ten
-    case rest = "KWShutterRest-Regular"      // open from two to nine
     case even = "KWShutterEven-Regular"      // open at 0, 2, 4, 6 and 8
 
     /// Without these fonts iOS would show real digits. Then the characters hold still instead.
-    static let areReady = [Shutter.once, .rest, .even].allSatisfy { UIFont(name: $0.rawValue, size: 12)?.fontName == $0.rawValue }
+    static let areReady = [Shutter.once, .even].allSatisfy { UIFont(name: $0.rawValue, size: 12)?.fontName == $0.rawValue }
 }
 
 /// One clock as a shutter. It counts from `start`, which must be in the past.
@@ -110,6 +68,7 @@ struct Blade: View {
                 .fontWeight(nil)
                 .dynamicTypeSize(.large)
                 .lineLimit(1)
+                .contentTransition(.identity)
                 .multilineTextAlignment(.trailing)
                 .frame(width: side * 8, height: side, alignment: .trailing)
                 .offset(x: -side * (readsTens ? 6 : 7))
@@ -118,13 +77,17 @@ struct Blade: View {
     }
 }
 
-extension View {
-    /// Visible for less than a second, `at` seconds after the clock began, and again every ten seconds.
-    func flash(_ clock: Date, at: Double, lasts: Double) -> some View {
-        mask { Blade(shutter: .once, start: clock + at) }
-            .mask { Blade(shutter: .once, start: clock + at + lasts + Beat.overlap - 1) }
-    }
+/// Open from `at` seconds after the clock began, for less than a second, and again every ten seconds.
+struct Opening: View {
+    var clock: Date
+    var at: Double, lasts: Double
 
+    var body: some View {
+        Blade(shutter: .once, start: clock + at).mask { Blade(shutter: .once, start: clock + at + lasts - 1) }
+    }
+}
+
+extension View {
     /// Visible in every other round of ten seconds.
     func everyOtherTime(_ clock: Date) -> some View { mask { Blade(shutter: .even, start: clock, readsTens: true) } }
 }
@@ -158,33 +121,21 @@ struct Picture: View {
     }
 }
 
-/// An image on its part of the stage. It can be a flash, and then its shutters are no larger than the image itself.
+/// An image on its part of the stage.
 private struct Part: View {
-    struct Flash { var clock: Date, at: Double, lasts: Double }
     var name: String
     var place: CGRect?
-    var flash: Flash?
 
     var body: some View {
         GeometryReader { stage in
             let side = min(stage.size.width, stage.size.height), box = place ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-            Group {
-                if let flash {
-                    image(box, side).flash(flash.clock, at: flash.at, lasts: flash.lasts)
-                } else {
-                    image(box, side)
-                }
-            }
-            .position(x: box.midX * side, y: box.midY * side)
+            Image(name)
+                .resizable()
+                .interpolation(.high)
+                .widgetAccentedRenderingMode(.fullColor)
+                .frame(width: box.width * side, height: box.height * side)
+                .position(x: box.midX * side, y: box.midY * side)
         }
-    }
-
-    private func image(_ box: CGRect, _ side: CGFloat) -> some View {
-        Image(name)
-            .resizable()
-            .interpolation(.high)
-            .widgetAccentedRenderingMode(.fullColor)
-            .frame(width: box.width * side, height: box.height * side)
     }
 }
 
@@ -193,7 +144,7 @@ struct LiveCharacter: View {
     @Environment(\.isLuminanceReduced) private var isDimmed
     @Environment(\.accessibilityReduceMotion) private var calm
     var cast: Cast
-    /// When the round of twenty seconds began. It has to be in the past.
+    /// When a round of twenty seconds began. It has to be in the past.
     var clock: Date
     var isLive = true
     var daylight: Float = 1
@@ -201,15 +152,12 @@ struct LiveCharacter: View {
     var phase: Double?
     /// For the dial: hPa.
     var pressure: Double?
-    /// For the colour of snow and rain.
-    var isBright = true
 
     private var moves: Bool { isLive && !isDimmed && !calm && Shutter.areReady }
 
     var body: some View {
         Spotlight(cast: cast) { figure }
             .colorMultiply(cast.darkensAtNight ? Color(Sky.blend(SIMD3(0.62, 0.67, 0.88), .one, daylight)) : .white)
-            .background { Weathering(cast: cast, clock: moves ? clock : nil, isBright: isBright) }
             // Also while iOS waits for the weather there is a character, and not a grey box.
             .unredacted()
             .accessibilityHidden(true)
@@ -217,61 +165,28 @@ struct LiveCharacter: View {
 
     private var figure: some View {
         ZStack {
-            if moves && cast.isWet {
-                awake
-            } else if moves {
-                awake
-                // Hidden during the first two of twenty seconds. It leaves a little late, when the sway has begun.
-                .mask {
-                    ZStack {
-                        Blade(shutter: .rest, start: clock + Beat.overlap)
-                        Blade(shutter: .even, start: clock + Beat.overlap - 10, readsTens: true)
-                    }
-                }
-                sway.everyOtherTime(clock)
-            } else {
-                Picture(cast: cast)
-            }
+            Picture(cast: cast)
             if let phase { MoonShade(phase: phase) }
             if let pressure { Hand(pressure: pressure) }
-        }
-    }
-
-    private var awake: some View {
-        ZStack {
-            Picture(cast: cast)
-            if cast.sleeps { blink(at: 5.3).everyOtherTime(clock - 10) } else { blink(at: 5.3) }
+            if moves {
+                if cast.sleeps { blink.everyOtherTime(clock) } else { blink }
+            }
         }
     }
 
     /// Eyelids down, closed and up again. Somebody who sleeps opens the eyes for a moment instead.
-    private func blink(at start: Double) -> some View {
-        let lid = cast.sleeps ? 0.12 : 0.06, closed = cast.sleeps ? 0.75 : 0.10
+    private var blink: some View {
+        let start = 5.3, closed = cast.sleeps ? 0.6 : 0.1
+        // The half closed eyes stay behind the closed ones, so there is no moment without either.
         return ZStack {
-            eyes("-half", at: start, lasts: lid)
-            eyes("-shut", at: start + lid, lasts: closed)
-            eyes("-half", at: start + lid + closed, lasts: lid)
+            eyes("-half", at: start, lasts: closed + 0.2)
+            eyes("-shut", at: start + 0.1, lasts: closed)
         }
     }
 
     private func eyes(_ state: String, at start: Double, lasts: Double) -> some View {
-        Part(name: cast.rawValue + state, place: Stagebox.eyes[cast.rawValue], flash: Part.Flash(clock: clock, at: start, lasts: lasts))
-    }
-
-    /// The same picture again, a hair tilted. The pinwheel stands on its stick, everybody else turns around the middle.
-    private var sway: some View {
-        ZStack {
-            ForEach(-Sway.levels...Sway.levels, id: \.self) { level in
-                let moments = Sway.moments[level] ?? [], angle = Sway.degrees * Double(level) / Double(Sway.levels)
-                ForEach(moments.indices, id: \.self) { i in
-                    // The very last one waits a little longer, until the still picture is back.
-                    let isLast = moments[i].start + moments[i].length > Sway.length - 0.001
-                    Picture(cast: cast)
-                        .rotationEffect(.degrees(angle), anchor: cast == .wind ? UnitPoint(x: 0.5, y: 0.95) : .center)
-                        .flash(clock, at: moments[i].start, lasts: moments[i].length + (isLast ? Beat.overlap : 0))
-                }
-            }
-        }
+        Part(name: cast.rawValue + state, place: Stagebox.eyes[cast.rawValue])
+            .mask { Opening(clock: clock, at: start, lasts: lasts) }
     }
 }
 
@@ -343,7 +258,7 @@ struct Backdrop: View {
                                    center: light, startRadius: 0, endRadius: reach * 0.75)
                 }
             }
-            // Between falling snow or rain, stars would look like flakes that got stuck.
+            // No stars behind drops: a cloud full of rain leaves none.
             if sky.daylight < 0.5 && !cast.isWet { stars.opacity(1 - Double(sky.daylight) * 2) }
         }
     }

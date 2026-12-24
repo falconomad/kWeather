@@ -35,7 +35,7 @@ static float hash(float3 p) {
 }
 
 // What a face shows. Every value runs from 0 to 1 and they can be mixed.
-struct Mood { float open, joy, anger, sad, sleep, wow; };
+struct Mood { float open, joy, anger, sad, sleep, wow, even; };
 
 struct Shape {
     Uniforms u;
@@ -131,13 +131,16 @@ struct Shape {
         float t = time(), touched = smoothstep(0.10f, 0.40f, abs(kick())), wet = u.air.y, flash = u.air.x;
         float beat = wrap(t, 4.7f), again = wrap(t + 2.1f, 11.3f);
         float blink = max(exp(-pow((beat - 4.3f) * 13.0f, 2.0f)), exp(-pow((again - 3.0f) * 13.0f, 2.0f)));
-        Mood m = { 1.0f - blink, touched, 0.0f, 0.0f, 0.0f, 0.0f };
+        Mood m = { 1.0f - blink, touched, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
         if (form < 2) {                                             // sun: happy, or furious when it is too hot
             m.anger = u.mood.x;
             m.joy = touched * (1.0f - u.mood.x);
             m.wow = touched * u.mood.x;
             m.open *= 1.0f - 0.72f * smoothstep(0.05f, 0.75f, u.light.z);
-        } else if (form == 2) {                                     // cloud: dozes off now and then
+        } else if (form == 2) {                                     // cloud: neither glad nor sad, dozes off now and then
+            m.even = 1.0f;
+            m.joy = 0.0f;
+            m.wow = touched;
             m.sleep = now_and_then(13.0f, 4.5f, 6.0f) * (1.0f - touched);
             m.open *= 0.88f;
         } else if (form == 3) {                                     // rain: a little sad, screwed up when it pours
@@ -229,11 +232,12 @@ struct Shape {
         eye = mix(mix(eye, shut, m.sleep), arch, m.joy);
         float brow = line2(e, float2(-0.095f, 0.105f), float2(0.085f, 0.205f), 0.022f) + (1.0f - m.anger) * 0.08f;
         brow = min(brow, line2(e, float2(-0.070f, 0.225f), float2(0.075f, 0.175f), 0.014f) + (1.0f - m.sad) * 0.08f);
-        // Mouth: a smile, a laugh, a frown or an O.
+        // Mouth: a smile, a laugh, a frown, a straight line or an O.
         float2 a = float2(q.x, q.y + 0.085f), b = float2(q.x, q.y + 0.235f);
         float mouth = bow(float2(a.x, -a.y), 0.105f, 0.92f, 0.0145f);
         mouth = mix(mouth, max(length(a + float2(0.0f, 0.045f)) - 0.105f, a.y + 0.045f), m.joy);
         mouth = mix(mouth, bow(b, 0.100f, 0.95f, 0.0145f), max(m.sad, m.anger));
+        mouth = mix(mouth, line2(q, float2(-0.062f, -0.172f), float2(0.062f, -0.172f), 0.0145f), m.even);
         float2 o = float2(q.x, q.y + 0.165f) / float2(0.058f, 0.072f);
         mouth = mix(mouth, (length(o) - 1.0f) * 0.06f, m.wow);
         float dark = 1.0f - smoothstep(-soft, soft, min(min(eye, brow), mouth)), inside = 1.0f - smoothstep(-soft, soft, eye);

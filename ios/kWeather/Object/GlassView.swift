@@ -6,6 +6,8 @@ import UIKit
 struct GlassView: UIViewRepresentable {
     var feed: GlassFeed
     var sky: Sky
+    /// Nobody sees the glass. The drops wait.
+    var isAsleep = false
 
     func makeUIView(context: Context) -> GlassMetalView {
         let view = GlassMetalView()
@@ -14,13 +16,23 @@ struct GlassView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: GlassMetalView, context: Context) { view.sky = sky }
+    func updateUIView(_ view: GlassMetalView, context: Context) {
+        view.sky = sky
+        view.isAsleep = isAsleep
+    }
     static func dismantleUIView(_ view: GlassMetalView, coordinator: ()) { view.isPaused = true }
 }
 
 final class GlassMetalView: Canvas3D, MTKViewDelegate {
     var sky = Sky(top: .zero, bottom: .one, daylight: 1)
     var feed: GlassFeed?
+    var isAsleep = false {
+        didSet {
+            guard isAsleep != oldValue, !drops.isEmpty else { return }
+            last = CACurrentMediaTime()
+            isPaused = isAsleep
+        }
+    }
 
     private struct Drop {
         var from: SIMD2<Double>, to: SIMD2<Double>      // the flight from the cloud to the glass
@@ -52,7 +64,7 @@ final class GlassMetalView: Canvas3D, MTKViewDelegate {
 
     /// `velocity` in points per second. Zero scatters the drops all around, anything else throws them that way.
     func splash(from window: CGPoint, direction velocity: CGVector, count: Int) {
-        guard bounds.width > 0, !UIAccessibility.isReduceMotionEnabled else { return }
+        guard bounds.width > 0, !isAsleep, !UIAccessibility.isReduceMotionEnabled else { return }
         let origin = convert(window, from: nil), start = SIMD2(Double(origin.x), Double(origin.y))
         let v = SIMD2(Double(velocity.dx), Double(velocity.dy)), speed = (v.x * v.x + v.y * v.y).squareRoot()
         let width = Double(bounds.width), height = Double(bounds.height)

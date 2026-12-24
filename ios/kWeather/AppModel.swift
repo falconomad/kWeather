@@ -147,7 +147,9 @@ final class AppModel {
         // A phone rarely moves to another town within ten minutes.
         guard location != .found || Date.now.timeIntervalSince(lastFix) > 600 else { return }
         if location != .found { location = .searching }
+        #if !MEASURE
         finder.request()
+        #endif
     }
 
     private func located(_ outcome: LocationService.Outcome) {
@@ -208,6 +210,11 @@ final class AppModel {
     }
 
     func retry() { failed = []; refresh() }
+
+    #if MEASURE
+    /// As if this place needed new weather, while the old one is still on screen.
+    func drop(_ id: String) { forecasts[id]?.fetched = .distantPast }
+    #endif
 
     func open(_ place: Place) {
         stop()

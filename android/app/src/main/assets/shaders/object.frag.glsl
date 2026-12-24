@@ -16,7 +16,7 @@ float hash(vec3 p) {
 }
 
 // What a face shows. Every value runs from 0 to 1 and they can be mixed.
-struct Mood { float open, joy, anger, sad, sleep, wow; };
+struct Mood { float open, joy, anger, sad, sleep, wow, even; };
 
 const float CHANCE_A[6] = float[6](0.484375, 0.050781, 0.855957, 0.611328, 0.425781, 0.242188);
 const float CHANCE_B[6] = float[6](0.605469, 0.762695, 0.703125, 0.613281, 0.332031, 0.964844);
@@ -154,13 +154,16 @@ Mood mood(int form) {
     float t = time(), touched = smoothstep(0.10, 0.40, abs(kick())), wet = U[2].y, flash = U[2].x;
     float beat = wrap(t, 4.7), again = wrap(t + 2.1, 11.3);
     float blink = max(exp(-pow((beat - 4.3) * 13.0, 2.0)), exp(-pow((again - 3.0) * 13.0, 2.0)));
-    Mood m = Mood( 1.0 - blink, touched, 0.0, 0.0, 0.0, 0.0 );
+    Mood m = Mood( 1.0 - blink, touched, 0.0, 0.0, 0.0, 0.0, 0.0 );
     if (form < 2) {                                             // sun: happy, or furious when it is too hot
         m.anger = U[13].x;
         m.joy = touched * (1.0 - U[13].x);
         m.wow = touched * U[13].x;
         m.open *= 1.0 - 0.72 * smoothstep(0.05, 0.75, U[10].z);
-    } else if (form == 2) {                                     // cloud: dozes off now and then
+    } else if (form == 2) {                                     // cloud: neither glad nor sad, dozes off now and then
+        m.even = 1.0;
+        m.joy = 0.0;
+        m.wow = touched;
         m.sleep = now_and_then(13.0, 4.5, 6.0) * (1.0 - touched);
         m.open *= 0.88;
     } else if (form == 3) {                                     // rain: a little sad, screwed up when it pours
@@ -252,11 +255,12 @@ vec3 face(vec2 q, Mood m, float soft) {
     eye = mix(mix(eye, shut, m.sleep), arch, m.joy);
     float brow = line2(e, vec2(-0.095, 0.105), vec2(0.085, 0.205), 0.022) + (1.0 - m.anger) * 0.08;
     brow = min(brow, line2(e, vec2(-0.070, 0.225), vec2(0.075, 0.175), 0.014) + (1.0 - m.sad) * 0.08);
-    // Mouth: a smile, a laugh, a frown or an O.
+    // Mouth: a smile, a laugh, a frown, a straight line or an O.
     vec2 a = vec2(q.x, q.y + 0.085), b = vec2(q.x, q.y + 0.235);
     float mouth = bow(vec2(a.x, -a.y), 0.105, 0.92, 0.0145);
     mouth = mix(mouth, max(length(a + vec2(0.0, 0.045)) - 0.105, a.y + 0.045), m.joy);
     mouth = mix(mouth, bow(b, 0.100, 0.95, 0.0145), max(m.sad, m.anger));
+    mouth = mix(mouth, line2(q, vec2(-0.062, -0.172), vec2(0.062, -0.172), 0.0145), m.even);
     vec2 o = vec2(q.x, q.y + 0.165) / vec2(0.058, 0.072);
     mouth = mix(mouth, (length(o) - 1.0) * 0.06, m.wow);
     float dark = 1.0 - smoothstep(-soft, soft, min(min(eye, brow), mouth)), inside = 1.0 - smoothstep(-soft, soft, eye);

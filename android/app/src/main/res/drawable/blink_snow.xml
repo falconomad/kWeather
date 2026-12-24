@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Asleep: the eyes open for a moment, once in twenty seconds. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@android:color/transparent" android:duration="2000" />
+    <item android:duration="100"><inset android:insetLeft="38.677%" android:insetTop="31.648%" android:insetRight="37.150%" android:insetBottom="59.551%" android:drawable="@drawable/eyes_snow_half" /></item>
+    <item android:duration="700"><inset android:insetLeft="38.677%" android:insetTop="31.648%" android:insetRight="37.150%" android:insetBottom="59.551%" android:drawable="@drawable/eyes_snow_shut" /></item>
+    <item android:duration="100"><inset android:insetLeft="38.677%" android:insetTop="31.648%" android:insetRight="37.150%" android:insetBottom="59.551%" android:drawable="@drawable/eyes_snow_half" /></item>
+    <item android:drawable="@android:color/transparent" android:duration="17100" />
+</animation-list>

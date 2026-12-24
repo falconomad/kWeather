@@ -273,7 +273,7 @@ final class HomeView extends FrameLayout implements Choreographer.FrameCallback 
     /** After every change of the model. */
     void update() {
         Reading r = model.reading;
-        sky.show(sky(), !model.isPlaying && !calm);
+        if (model.isPlaying && !calm) sky.follow(sky()); else sky.show(sky(), !calm);
         glass.sky = sky();
         if (r == null) { showWaiting(); return; }
         if (reading == null) { requestLayout(); return; }
@@ -390,6 +390,8 @@ final class HomeView extends FrameLayout implements Choreographer.FrameCallback 
 
     /** Nothing is drawn while the app isn't in front or something else covers this screen. */
     void setAwake(boolean on) { isAwake = on; run(); }
+    /** The app has left the screen. */
+    void leave() { stage.rest(); }
     void setCovered(boolean on) { isCovered = on; run(); }
 
     private boolean runs;

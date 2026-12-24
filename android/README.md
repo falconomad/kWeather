@@ -26,14 +26,14 @@ Code is in `app/src/main/java/com/falconomad/kweather`.
 
 The shaders are translated from the iPhone app's Metal files. If a character changes there, translate them again instead of editing them here.
 
-The snow and rain on the widgets are vector drawings made by `tools/fall.py`: only thin lines, or only flakes. The system moves them in step with the screen. They are only loaded while it is wet, stop when the widget is out of sight, and stay away in battery saver.
+On the widgets only the eyes move: they blink (`blink_*.xml`). Drops and flakes are part of the picture and hold still. Everything stops when the widget is out of sight, and stays away in battery saver and when animations are switched off.
 
 ## Battery and speed
-The same rules as on the iPhone, see `ios/README.md`. `Pace` decides when the next picture is due, so that a scene runs equally fast on screens with 60, 90, 120 or 144 pictures a second. The object and the drops on the glass each have their own pace.
+The same rules as on the iPhone, see `ios/README.md`. `Pace` decides when the next picture is due, so that a scene runs equally fast on screens with 60, 90, 120 or 144 pictures a second. The object and the drops on the glass each have their own pace. It also holds the rules for how many pictures a second make sense.
 
 ## Tests
 
-`./gradlew testDebugUnitTest` checks the forecast and the rain timing. The iPhone app has the same cases: change both together.
+`./gradlew testDebugUnitTest` checks the forecast, the rain timing and the movement. The iPhone app has the same cases: change both together.
 
 ## Weather data
 

@@ -9,11 +9,8 @@
 	</dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>KWRain-Regular.ttf</string>
-		<string>KWSnow-Regular.ttf</string>
 		<string>KWShutterEven-Regular.ttf</string>
 		<string>KWShutterOnce-Regular.ttf</string>
-		<string>KWShutterRest-Regular.ttf</string>
 	</array>
 </dict>
 </plist>

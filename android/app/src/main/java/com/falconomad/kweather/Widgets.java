@@ -1,5 +1,6 @@
 package com.falconomad.kweather;
 
+import android.animation.ValueAnimator;
 import android.app.PendingIntent;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
@@ -168,16 +169,12 @@ final class Widgets {
         float d = Ui.density(c);
         v.setViewPadding(R.id.spot, Math.round(art.spot.left * d), Math.round(art.spot.top * d), Math.round((w - art.spot.right) * d), Math.round((h - art.spot.bottom) * d));
         v.removeAllViews(R.id.spot);
-        v.setViewPadding(R.id.fall, Math.round(art.room.left * d), Math.round(art.room.top * d), Math.round((w - art.room.right) * d), Math.round((h - art.room.bottom) * d));
-        v.removeAllViews(R.id.fall);
         boolean isNight = r != null && r.sky.daylight < 0.5f;
-        if (saves || store.flag(key(id, STILL), false)) {
+        if (saves || !ValueAnimator.areAnimatorsEnabled() || store.flag(key(id, STILL), false)) {
             RemoteViews still = new RemoteViews(c.getPackageName(), isNight && art.cast.darkens() ? R.layout.widget_still_night : R.layout.widget_still);
             still.setImageViewResource(R.id.still, art.cast.still);
             v.addView(R.id.spot, still);
         } else {
-            // Rain belongs to the cloud and stands behind it. Snow fills all the free space.
-            if (art.fall != 0) v.addView(art.cast == Cast.SNOW ? R.id.fall : R.id.spot, new RemoteViews(c.getPackageName(), art.fall));
             v.addView(R.id.spot, new RemoteViews(c.getPackageName(), isNight ? art.cast.movingAtNight : art.cast.moving));
         }
         if (art.front != null) {
