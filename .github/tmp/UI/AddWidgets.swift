@@ -26,9 +26,17 @@ final class AddWidgets: XCTestCase {
         sleep(2)
         print("SHOWN \(swipes)"); _ = tap(["Done"], 3); XCUIDevice.shared.press(.home); sleep(1)
     }
+    let look = XCUIApplication()
+    func shot(_ name: String) {
+        let u = URL(fileURLWithPath: NSTemporaryDirectory() + name + ".png")
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: u)
+        print("SHOT", name, u.path, "app in front:", look.state == .runningForeground, Date.now.timeIntervalSince1970)
+    }
     func testAdd() {
         XCUIApplication().launch(); sleep(1)
-        add(swipes: 2); add(swipes: 0)
+        add(swipes: 2); shot("a1"); add(swipes: 0); shot("a2")
+        if look.state == .runningForeground { XCUIDevice.shared.press(.home); sleep(2) }
+        shot("a3")
         print("READY"); sleep(8)
         for e in board.buttons.allElementsBoundByIndex where e.exists { print("BUTTON", e.label, e.frame) }
         let who = board.buttons.matching(NSPredicate(format: "label IN %@", ["Rain", "Rain cloud", "Raining"]))
@@ -36,7 +44,7 @@ final class AddWidgets: XCTestCase {
         for i in 0..<4 {
             let n = max(who.count, 1), e = who.element(boundBy: i % n)
             if e.exists { print("TAP", i, e.frame, Date.now.timeIntervalSince1970); e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap() }
-            sleep(6)
+            sleep(1); shot("t\(i)"); sleep(5)
         }
         print("DONE"); sleep(5)
     }

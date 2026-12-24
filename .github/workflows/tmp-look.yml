@@ -29,11 +29,12 @@ jobs:
           for i in $(seq 1 200); do sleep 2; kill -0 $T 2>/dev/null || break; grep -q READY ui.log && break; done
           xcrun simctl io $ID recordVideo --codec h264 o.mov & P=$!
           sleep 1; date +%s.%N; xcrun simctl io $ID screenshot o.png
-          for i in $(seq 1 40); do sleep 1; grep -q DONE ui.log && break; ps -axo pid,%cpu,rss,comm | grep -E "LookWidgets|chronod" | grep -v grep | head -4 >> mem.log; done
+          for i in $(seq 1 40); do sleep 1; grep -q DONE ui.log && break; ps -axo pid,%cpu,rss,comm= | grep -E "LookWidgets|chronod" | grep -v grep | head -4 >> mem.log; done
           sleep 1; kill -INT $P; wait $P || true
-          grep -E "SHOWN|BUTTON|CHARACTERS|TAP|DONE" ui.log || true; grep -A60 -E "MISSING|NO ADD|error:" ui.log | cut -c1-180 | head -120 || true
+          grep -E "SHOWN|SHOT|BUTTON|CHARACTERS|TAP|DONE" ui.log || true; grep -A60 -E "MISSING|NO ADD|error:" ui.log | cut -c1-180 | head -120 || true
           sort -u mem.log | sort -k3 -n | tail -5
           $RUNNER_TEMP/v/bin/python $L o.mov
           sips -Z 1300 -s format jpeg -s formatOptions 65 o.png --out o.jpg >/dev/null
           ffmpeg -loglevel error -i o.mov -vf "crop=iw:ih*0.7:0:0,scale=600:-2" -fps_mode passthrough -c:v libx264 -crf 20 -preset slow -an w.mp4
-          for f in o.jpg w.mp4; do echo "FILE $f"; base64 -i $f | fold -w 4000 | sed 's/^/DATA /'; done
+          for p in $(grep -oE "/[^ ]+/(a[123]|t[0-3])\.png" ui.log | sort -u); do [ -f "$p" ] && sips -Z 900 -s format jpeg -s formatOptions 55 "$p" --out $(basename "$p" .png).jpg >/dev/null || echo "NOT THERE $p"; done
+          for f in *.jpg w.mp4; do echo "FILE $f"; base64 -i $f | fold -w 4000 | sed 's/^/DATA /'; done
