@@ -22,7 +22,7 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Places, then "Meet the characters", shows all twelve forms.
 
 ## Tests
-`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for tests. The tests build their replies in `ForecastTests/SampleReply.swift` and never go online.
+`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for tests. The tests never go online: they build their replies in `ForecastTests/SampleReply.swift` or read real ones saved in `ForecastTests/Samples` (weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0).
 
 `MotionTests` plays the movement without a screen: a bounce is the same at every pace, the pace doesn't change in the middle of one, forms melt back without a jump, and rain comes and goes drop by drop.
 
