@@ -525,7 +525,7 @@ struct Page<Choice: PlacedIntent, Content: View>: View {
     }
 }
 
-/// The character with its shadow. A tap makes it play.
+/// The character of a reading. A tap opens the app, as everywhere on the widget.
 struct Player<Choice: PlacedIntent>: View {
     var entry: WeatherEntry<Choice>
     var reading: Reading
@@ -534,15 +534,9 @@ struct Player<Choice: PlacedIntent>: View {
 
     var body: some View {
         let who = cast ?? reading.cast(metric)
-        Button(intent: PokeIntent()) {
-            LiveCharacter(cast: who, clock: entry.clock, isLive: entry.isLive, turned: entry.turned, daylight: reading.sky.daylight,
-                          phase: who == .moon ? Moon.phase(on: reading.hour.date) : nil,
-                          pressure: who == .dial ? reading.hour.pressure : nil)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(metric.form(reading).title)
-        .accessibilityHint("Plays a trick")
+        LiveCharacter(cast: who, clock: entry.clock, isLive: entry.isLive, daylight: reading.sky.daylight,
+                      phase: who == .moon ? Moon.phase(on: reading.hour.date) : nil,
+                      pressure: who == .dial ? reading.hour.pressure : nil)
     }
 }
 

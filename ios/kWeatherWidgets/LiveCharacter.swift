@@ -2,34 +2,14 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-// How a character moves in a widget
+// What moves in a widget: only the eyes. Once in ten seconds they blink. The sleepy ones peek instead, once in twenty.
 //
-//   after a tap, and every five minutes   a wobble to both sides, less than two seconds long, see `Wobble`
-//   once in 10 seconds                    a blink. The sleepy ones peek instead, once in 20
-//
-// The wobble is an animation of iOS itself, between one entry of the timeline and the next. Only those run with every
-// picture of the screen. Movement made of clocks was tried in many ways (falling rain, a slow sway) and always stuttered:
-// an iPhone draws clocks in a widget at most every 50 ms (seen in screen recordings, iOS 27). So nothing here moves all the time.
+// Nothing travels or turns. Falling rain and a slow sway were tried in many ways and always stuttered: an iPhone draws clocks
+// in a widget at most every 50 ms (seen in screen recordings, iOS 27), and there is no other way to keep something moving.
 //
 // The blink can be made of clocks, because nothing travels in it: a clock (`Text(date, style: .timer)`) is redrawn by iOS every
 // second without waking up the app. Here it has a special font, in which some digits are a full square and all others are
 // nothing. So it is a shutter that opens and closes on time, in front of a small picture of the eyes.
-
-/// Two turns against each other that end where they began. One swings, the other just goes back, and what is left is a wobble.
-/// So a single change of `turned` is enough, and it doesn't matter in which direction.
-private struct Wobble: ViewModifier {
-    var turned: Bool
-    var anchor: UnitPoint
-    static let degrees = 6.0
-
-    func body(content: Content) -> some View {
-        content
-            .rotationEffect(.degrees(turned ? Self.degrees : 0), anchor: anchor)
-            .animation(.spring(response: 0.75, dampingFraction: 0.3), value: turned)
-            .rotationEffect(.degrees(turned ? -Self.degrees : 0), anchor: anchor)
-            .animation(.spring(response: 0.75, dampingFraction: 1), value: turned)
-    }
-}
 
 /// Who is on stage. The names are those of the pictures in Characters.xcassets.
 enum Cast: String {
@@ -167,8 +147,6 @@ struct LiveCharacter: View {
     /// When a round of twenty seconds began. It has to be in the past.
     var clock: Date
     var isLive = true
-    /// It wobbles whenever this changes from one entry to the next.
-    var turned = false
     var daylight: Float = 1
     /// For the moon: 0 new, 0.5 full.
     var phase: Double?
@@ -187,14 +165,9 @@ struct LiveCharacter: View {
 
     private var figure: some View {
         ZStack {
-            ZStack {
-                Picture(cast: cast)
-                if let phase { MoonShade(phase: phase) }
-                if let pressure { Hand(pressure: pressure) }
-            }
-            // The pinwheel stands on its stick, everybody else turns around the middle.
-            .modifier(Wobble(turned: moves && turned, anchor: cast == .wind ? UnitPoint(x: 0.5, y: 0.95) : .center))
-            // Outside of the turn: in a widget, unlike in an app, turned clocks often disappear. A wobble is over before the next blink.
+            Picture(cast: cast)
+            if let phase { MoonShade(phase: phase) }
+            if let pressure { Hand(pressure: pressure) }
             if moves {
                 if cast.sleeps { blink.everyOtherTime(clock) } else { blink }
             }
