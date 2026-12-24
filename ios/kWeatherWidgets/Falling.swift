@@ -3,16 +3,17 @@ import SwiftUI
 /// Rain or snow behind the character, in small even steps.
 ///
 /// It is one line of text: many clocks and then one tall letter full of rain. The clocks show nothing, but in these fonts
-/// each of them lowers the letter by a sixtieth of its size every second, and each a moment after the one before. After a
-/// full minute a clock jumps back by the whole size, which can't be seen, because the rain repeats. So one small layer
+/// each of them lowers the letter a little every second, and each a moment after the one before. After a full minute a
+/// clock jumps back by as much as the pattern is high, which can't be seen, because the rain repeats. So one small layer
 /// moves, without pictures, masks or waking up the app. `tools/fallfont.py` makes the fonts.
 ///
 /// The text must not be turned: in a widget, unlike in an app, iOS often draws turned clocks outside their box.
 struct Falling: View {
     enum Kind: String {
         case rain = "KWRain-Regular", snow = "KWSnow-Regular"
-        /// Steps in a second. Each one is a clock. In the simulator, 60 of them needed three times the power of 30.
-        var steps: Int { self == .rain ? 30 : 20 }
+        /// Steps in a second. Each one is a clock. An iPhone draws a widget 20 times a second and no more (seen in screen
+        /// recordings, iOS 27). With 30 steps the rain moved by one step, then by two, and that looked like stutter.
+        var steps: Int { 20 }
         /// How many times the size fits into the width.
         var width: CGFloat { self == .rain ? 1 : 2 }
         var letter: String { self == .rain ? "r" : "s" }
@@ -26,7 +27,7 @@ struct Falling: View {
     var body: some View {
         GeometryReader { box in
             // The letter reaches from three sizes above its line to four below. Its first and last part stay hidden, because
-            // all clocks together move it up and down by up to one size.
+            // all clocks together move it up and down by up to one and a half sizes.
             let size = max(1, box.size.width / kind.width, box.size.height / 4)
             if kind.isReady {
                 (clocks + Text(verbatim: kind.letter))
