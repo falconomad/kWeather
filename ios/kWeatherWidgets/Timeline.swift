@@ -68,6 +68,7 @@ struct PokeIntent: AppIntent {
     static let isDiscoverable: Bool = false
     func perform() async throws -> some IntentResult {
         UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "poked")
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: "pokes") + 1, forKey: "pokes")
         return .result()
     }
 }
@@ -82,6 +83,8 @@ struct WeatherEntry<Choice: PlacedIntent>: TimelineEntry {
     /// Start of the twenty second round. The same for every widget, so neighbours move in time.
     var clock: Date
     var isLive: Bool
+    /// Every change is a wobble of the character.
+    var turned: Bool
 
     func link(_ metric: Metric?) -> URL? { WidgetLink(place: placeID, metric: metric).url }
 }
@@ -99,22 +102,29 @@ struct WeatherProvider<Choice: PlacedIntent>: AppIntentTimelineProvider {
         guard let (id, weather) = await forecast(choice) else {
             return Timeline(entries: [entry(nil, choice, "current", .now)], policy: .after(.now + 900))
         }
-        // One living entry, because memory is short. The others are only seen when iOS takes much longer than asked to come back:
-        // then the widget still goes on to the right hour, with a character that holds still.
-        let now = Date.now, late = [40.0 * 60, 100 * 60].map { entry(weather, choice, id, now + pause + $0, isStill: true) }
-        return Timeline(entries: [entry(weather, choice, id, now)] + late, policy: .after(now + pause))
+        // A new entry every five minutes, on the full ones, as Apple advises. The last ones are only seen when iOS takes much
+        // longer than asked to come back: then the widget still goes on to the right hour, with a character that holds still.
+        let now = Date.now, first = (now.timeIntervalSince1970 / Self.step).rounded(.down) * Self.step
+        let next = (1...Int(pause / Self.step)).map { entry(weather, choice, id, Date(timeIntervalSince1970: first + Double($0) * Self.step)) }
+        let late = [40.0 * 60, 100 * 60].map { entry(weather, choice, id, now + pause + $0, isStill: true) }
+        return Timeline(entries: [entry(weather, choice, id, now)] + next + late, policy: .after(now + pause))
     }
+
+    private static var step: TimeInterval { 300 }
 
     /// Half an hour by day. At night, while most phones lie still, an hour is enough.
     private var pause: TimeInterval { Calendar.current.component(.hour, from: .now) < 6 ? 3600 : 1800 }
 
     private func entry(_ weather: Forecast?, _ choice: Choice, _ id: String, _ date: Date, isStill: Bool = false) -> WeatherEntry<Choice> {
-        // Rounds begin at full twenty seconds everywhere. After a tap the next round begins at once.
+        // Rounds begin at full twenty seconds everywhere. After a tap the next round begins at once, so that no blink comes in between.
         var clock = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 20).rounded(.down) * 20 - 600)
-        let poked = UserDefaults.standard.double(forKey: "poked")
-        if abs(date.timeIntervalSince1970 - poked) < 4 { clock = date + 0.7 - 600 }
+        let poked = UserDefaults.standard.double(forKey: "poked"), pokes = UserDefaults.standard.integer(forKey: "pokes")
+        if abs(date.timeIntervalSince1970 - poked) < 4 { clock = date - 600 }
+        let isLive = !isStill && choice.isLive && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        // It changes with every tap and at every full five minutes, but not when the same weather is only loaded again.
+        let turned = (Int(date.timeIntervalSince1970 / Self.step) + pokes) % 2 == 1
         return WeatherEntry(date: date, choice: choice, placeID: id, reading: weather?.reading(at: date, unit: SharedStore.unit),
-                            clock: clock, isLive: !isStill && choice.isLive && !ProcessInfo.processInfo.isLowPowerModeEnabled)
+                            clock: clock, isLive: isLive, turned: turned)
     }
 
     /// Fresh weather if there is any, otherwise the last known.

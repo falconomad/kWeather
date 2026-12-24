@@ -2,58 +2,33 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-// How a widget can move all the time
+// How a character moves in a widget
 //
-// A widget is a still picture. Only one thing in it lives by itself: a clock (`Text(date, style: .timer)`), which iOS
-// redraws every second. So here the clocks have special fonts, in which some digits are a full square and all others are
-// nothing. Such a clock is a shutter that opens and closes on time, without waking up the app.
+//   after a tap, and every five minutes   a wobble to both sides, less than two seconds long, see `Wobble`
+//   once in 10 seconds                    a blink. The sleepy ones peek instead, once in 20
 //
-// iOS gives a widget very little memory, and every clock costs a little power. So there is one sharp picture of each
-// character. It is shown again a hair tilted for the sway, which costs no memory, and a blink adds a small picture of the eyes.
+// The wobble is an animation of iOS itself, between one entry of the timeline and the next. Only those run with every
+// picture of the screen. Movement made of clocks was tried in many ways (falling rain, a slow sway) and always stuttered:
+// an iPhone draws clocks in a widget at most every 50 ms (seen in screen recordings, iOS 27). So nothing here moves all the time.
 //
-//   all the time         a slow sway to one side and back to the other, ten seconds long
-//   once in 10 seconds   a blink, while it leans to the right and rests there. The sleepy ones peek instead, once in 20
-//
-// Nothing else moves. Rain and snow that fell in a widget always stuttered: an iPhone draws a widget at most every 50 ms
-// (seen in screen recordings, iOS 27), and something that falls goes too far in that time. A slow sway doesn't. From one
-// picture to the next even its outermost part goes less than half a point, so the steps can hardly be seen.
-//
-// All clocks change at full tenths of a second. So however many there are, iOS draws the widget ten times a second and not more.
+// The blink can be made of clocks, because nothing travels in it: a clock (`Text(date, style: .timer)`) is redrawn by iOS every
+// second without waking up the app. Here it has a special font, in which some digits are a full square and all others are
+// nothing. So it is a shutter that opens and closes on time, in front of a small picture of the eyes.
 
-/// The sway, cut into small steps.
-enum Sway {
-    static let levels = 6, degrees = 1.5, length = 10.0
+/// Two turns against each other that end where they began. One swings, the other just goes back, and what is left is a wobble.
+/// So a single change of `turned` is enough, and it doesn't matter in which direction.
+private struct Wobble: ViewModifier {
+    var turned: Bool
+    var anchor: UnitPoint
+    static let degrees = 6.0
 
-    /// One picture of the sway, `level` steps from the middle, and when it can be seen.
-    struct Pose: Identifiable {
-        var level: Int
-        var windows: [Window] = []
-        var id: Int { level }
-        var degrees: Double { Sway.degrees * Double(level) / Double(Sway.levels) }
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(.degrees(turned ? Self.degrees : 0), anchor: anchor)
+            .animation(.spring(response: 0.75, dampingFraction: 0.3), value: turned)
+            .rotationEffect(.degrees(turned ? -Self.degrees : 0), anchor: anchor)
+            .animation(.spring(response: 0.75, dampingFraction: 1), value: turned)
     }
-    struct Window { var start: Double, length: Double }
-
-    /// Every pose stays until the next one but one has come. So there are always two, one on the other, and if a clock is
-    /// late the character still never disappears.
-    static let poses: [Pose] = {
-        let ticks = Int(length * 10)
-        func level(_ tick: Int) -> Int { Int((sin(Double(tick) / Double(ticks) * 2 * .pi) * Double(levels)).rounded()) }
-        let turns = (0..<ticks).filter { level($0) != level($0 + ticks - 1) }
-        var found = (-levels...levels).map { Pose(level: $0) }
-        for (i, tick) in turns.enumerated() {
-            let next = turns[(i + 2) % turns.count]
-            var start = tick, left = (next - tick + ticks) % ticks
-            // A shutter is never open for more than a second. A longer time is put together from two, with a tenth in common.
-            while left > 0 {
-                let piece = min(left, 9)
-                found[level(tick) + levels].windows.append(Window(start: Double(start) / 10, length: Double(piece) / 10))
-                if piece == left { break }
-                start += piece - 1
-                left -= piece - 1
-            }
-        }
-        return found
-    }()
 }
 
 /// Who is on stage. The names are those of the pictures in Characters.xcassets.
@@ -113,6 +88,7 @@ struct Blade: View {
                 .fontWeight(nil)
                 .dynamicTypeSize(.large)
                 .lineLimit(1)
+                .contentTransition(.identity)
                 .multilineTextAlignment(.trailing)
                 .frame(width: side * 8, height: side, alignment: .trailing)
                 .offset(x: -side * (readsTens ? 6 : 7))
@@ -191,6 +167,8 @@ struct LiveCharacter: View {
     /// When a round of twenty seconds began. It has to be in the past.
     var clock: Date
     var isLive = true
+    /// It wobbles whenever this changes from one entry to the next.
+    var turned = false
     var daylight: Float = 1
     /// For the moon: 0 new, 0.5 full.
     var phase: Double?
@@ -209,39 +187,23 @@ struct LiveCharacter: View {
 
     private var figure: some View {
         ZStack {
-            if moves {
-                // The mist around the pale sun would get lighter and darker with two pictures on each other. It holds still.
-                if cast == .fog { Picture(cast: cast) }
-                sway
-            } else {
+            ZStack {
                 Picture(cast: cast)
+                if let phase { MoonShade(phase: phase) }
+                if let pressure { Hand(pressure: pressure) }
             }
-            if let phase { MoonShade(phase: phase) }
-            if let pressure { Hand(pressure: pressure) }
+            // The pinwheel stands on its stick, everybody else turns around the middle.
+            .modifier(Wobble(turned: moves && turned, anchor: cast == .wind ? UnitPoint(x: 0.5, y: 0.95) : .center))
+            // Outside of the turn: in a widget, unlike in an app, turned clocks often disappear. A wobble is over before the next blink.
+            if moves {
+                if cast.sleeps { blink.everyOtherTime(clock) } else { blink }
+            }
         }
     }
-
-    /// The same picture again and again, each a hair more tilted. Everybody turns around the middle, only the pinwheel stands on its stick.
-    private var sway: some View {
-        ZStack {
-            ForEach(Sway.poses) { pose in
-                Group { if cast == .fog { Picture(cast: cast).mask { Disc() } } else { Picture(cast: cast) } }
-                    .rotationEffect(.degrees(pose.degrees), anchor: anchor)
-                    // The shutters stay outside of the turn: in a widget, unlike in an app, turned clocks often disappear.
-                    .mask {
-                        ZStack { ForEach(pose.windows.indices, id: \.self) { i in Opening(clock: clock, at: pose.windows[i].start, lasts: pose.windows[i].length) } }
-                            .padding(-20)
-                    }
-            }
-            if cast.sleeps { blink.everyOtherTime(clock) } else { blink }
-        }
-    }
-
-    private var anchor: UnitPoint { cast == .wind ? UnitPoint(x: 0.5, y: 0.95) : cast == .fog ? Disc.middle : .center }
 
     /// Eyelids down, closed and up again. Somebody who sleeps opens the eyes for a moment instead.
     private var blink: some View {
-        let start = 2.1, closed = cast.sleeps ? 0.6 : 0.1
+        let start = 5.3, closed = cast.sleeps ? 0.6 : 0.1
         // The half closed eyes stay behind the closed ones, so there is no moment without either.
         return ZStack {
             eyes("-half", at: start, lasts: closed + 0.2)
@@ -249,23 +211,9 @@ struct LiveCharacter: View {
         }
     }
 
-    /// As far tilted as the character is at that time.
     private func eyes(_ state: String, at start: Double, lasts: Double) -> some View {
         Part(name: cast.rawValue + state, place: Stagebox.eyes[cast.rawValue])
-            .rotationEffect(.degrees(Sway.degrees), anchor: anchor)
             .mask { Opening(clock: clock, at: start, lasts: lasts) }
-    }
-}
-
-/// The pale sun in the mist, without the mist.
-private struct Disc: View {
-    static let middle = UnitPoint(x: 0.5008, y: 0.4154)
-
-    var body: some View {
-        GeometryReader { stage in
-            let side = min(stage.size.width, stage.size.height)
-            Circle().frame(width: side * 0.38, height: side * 0.38).position(x: Self.middle.x * side, y: Self.middle.y * side)
-        }
     }
 }
 
