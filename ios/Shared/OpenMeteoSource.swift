@@ -103,12 +103,19 @@ struct OpenMeteoSource: WeatherSource {
         }
         let days: [DayWeather] = groups.keys.sorted().prefix(10).map { start in
             let list = groups[start]!
+            var rise = sun(r.daily.sunrise, on: start), set = sun(r.daily.sunset, on: start), staysUp: Bool?
+            // Where the sun stays up, the service reports it from midnight to midnight. Where it stays down, both are the same midnight.
+            if let from = rise, let to = set, !(1..<86_400).contains(to.timeIntervalSince(from)) {
+                staysUp = to > from
+                rise = nil
+                set = nil
+            }
             return DayWeather(
                 start: start,
                 low: list.map(\.temperature).min()!, high: list.map(\.temperature).max()!,
                 condition: typical(list, calendar), chance: list.map(\.chance).max()!,
                 precipitation: list.map(\.precipitation).reduce(0, +), maxUV: list.map(\.uvIndex).max()!,
-                sunrise: sun(r.daily.sunrise, on: start), sunset: sun(r.daily.sunset, on: start))
+                sunrise: rise, sunset: set, sunStaysUp: staysUp)
         }
 
         return Forecast(timeZone: zone, hours: hours, days: days,
