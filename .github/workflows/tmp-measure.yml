@@ -27,10 +27,9 @@ jobs:
       - name: Measure
         run: |
           mkdir -p "$OUT"
-          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform=="iOS")] | last | .identifier')
-          type=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .identifier')
-          echo "$type on $runtime"
-          id=$(xcrun simctl create measure "$type" "$runtime")
+          xcrun simctl list devices available | head -60
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | .value[] | select(.name | test("^iPhone [0-9]+ Pro( Max)?$"))] | sort_by(.name) | last | .udid')
+          echo "using $id"
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b | tail -1
           SCENES="sunny rain wind" SCRIPTS="tabs play places" ios/tools/measure.sh simulator "$id"
           app=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$OUT/build/Build/Products/Release-iphonesimulator/kWeather.app/Info.plist")
