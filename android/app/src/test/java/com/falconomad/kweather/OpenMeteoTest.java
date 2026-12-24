@@ -258,4 +258,17 @@ public class OpenMeteoTest {
             assertFalse(day.isDaylight(moment("12:00"), false));
         }
     }
+
+    /** The service reports polar summer as midnight to midnight, and polar winter as the same midnight twice. */
+    @Test public void polarSummerAndWinter() throws Exception {
+        for (boolean summer : new boolean[] {true, false}) {
+            JSONObject r = reply();
+            r.getJSONObject("daily").put("sunrise", list(DAYS, moment("00:00"), 86_400)).put("sunset", list(DAYS, moment("00:00") + (summer ? 86_400 : 0), 86_400));
+            for (Forecast.Day day : read(r, moment("00:00")).days) {
+                assertEquals(0, day.sunrise, 0);
+                assertEquals(0, day.sunset, 0);
+                for (int hour = 0; hour < 24; hour++) assertEquals(summer, day.isDaylight(day.start + hour * 3600, !summer));
+            }
+        }
+    }
 }

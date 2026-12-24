@@ -14,7 +14,7 @@ let package = Package(
                           "kWeather/Views/DayCurve.swift", "kWeather/Views/DetailSections.swift", "kWeather/Views/Fold.swift", "kWeather/Views/HomeView.swift", "kWeather/Views/PlacesView.swift",
                           "kWeather/Assets.xcassets", "kWeather/Services", "kWeather/Sounds", "kWeather/PrivacyInfo.xcprivacy"],
                 sources: ["Shared", "kWeather/Object/ObjectMotion.swift", "kWeather/Object/Pacing.swift", "kWeather/Views/SkyParticles.swift"]),
-        .testTarget(name: "ForecastTests", dependencies: ["ForecastLogic"], path: "ForecastTests"),
+        .testTarget(name: "ForecastTests", dependencies: ["ForecastLogic"], path: "ForecastTests", resources: [.copy("Samples")]),
         .testTarget(name: "MotionTests", dependencies: ["ForecastLogic"], path: "MotionTests"),
     ],
     swiftLanguageModes: [.v5]
