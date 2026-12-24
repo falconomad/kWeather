@@ -75,6 +75,15 @@ struct HourWeather: Sendable, Equatable {
     var uvIndex: Double
     var condition: Condition
 
+    /// What falls, or would fall. The condition knows it best. Without rain or snow in it, the temperature decides.
+    var fallsAsSnow: Bool {
+        switch condition {
+        case .snow: return true
+        case .rain, .storm: return false
+        default: return temperature <= 1
+        }
+    }
+
     /// Numbers glide between hours. The condition changes on the hour.
     func blended(with next: HourWeather, _ t: Double) -> HourWeather {
         func mix(_ key: KeyPath<HourWeather, Double>) -> Double {
@@ -144,13 +153,15 @@ struct Forecast: Sendable {
     func nextHourSummary(at now: Date) -> String? {
         let v = comingMinutes(at: now)
         guard let first = v.first, v.contains(where: { $0 > 0.1 }) else { return nil }
-        let word = (hour(at: now)?.temperature ?? 5) <= 1 ? "Snow" : "Rain"
+        // What falls is decided at the moment when it falls.
+        let wait = v.firstIndex { $0 > 0.1 } ?? 0
+        let word = hour(at: now + Double(wait) * 60)?.fallsAsSnow == true ? "Snow" : "Rain"
         func inMinutes(_ n: Int) -> String { "in about \(n) minute\(n == 1 ? "" : "s")" }
         if first > 0.1 {
             if let end = v.firstIndex(where: { $0 <= 0.1 }) { return "\(word) stops \(inMinutes(end))" }
             return "\(word) for the next hour"
         }
-        return "\(word) starts \(inMinutes(v.firstIndex { $0 > 0.1 } ?? 0))"
+        return "\(word) starts \(inMinutes(wait))"
     }
 
     /// When the current condition ends, if that is within the next 12 hours.

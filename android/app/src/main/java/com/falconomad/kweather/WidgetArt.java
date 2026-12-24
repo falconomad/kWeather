@@ -65,18 +65,19 @@ final class WidgetArt {
         Metric metric = kind == Kind.MEASURE ? measure : kind == Kind.RAIN ? Metric.RAIN : Metric.WEATHER;
         Reading morning = r;
         if (kind == Kind.PAIR && isTomorrow) {
-            // Tomorrow is shown as it will be in the early afternoon. Its line begins at eight.
+            // Tomorrow as a whole day, in the light of the early afternoon. Its line begins at eight.
             int i = r.forecast.dayIndex(r.hour.date) + 1;
             if (i < r.forecast.days.size()) {
                 double start = r.forecast.days.get(i).start;
                 morning = r.forecast.reading(start + 8 * 3600, r.fahrenheit);
-                r = r.forecast.reading(start + 13 * 3600, r.fahrenheit);
+                r = r.forecast.readingOfDay(i, r.fahrenheit);
             } else isTomorrow = false;
         } else isTomorrow = false;
         sky = r.sky;
         ink = sky.ink();
         cast = Cast.of(r, kind == Kind.RAIN ? Metric.WEATHER : metric);
         description = metric.title + ": " + metric.value(r) + (metric.unit == null ? "" : " " + metric.unit) + ". " + metric.headline(r);
+        if (isTomorrow) description = "Tomorrow: " + r.degrees(r.day.high) + ". " + r.day.condition.title(true);
         switch (kind) {
             case NOW: case PAIR:
                 if (!isLow()) large(r, morning, kind == Kind.PAIR && isTomorrow);
@@ -221,7 +222,7 @@ final class WidgetArt {
         description = a.big + ". " + a.small;
         // The rain cloud when it matters, otherwise whoever is out there.
         if (a.isWet && r.hour.condition != Condition.STORM)
-            cast = r.hour.condition == Condition.SNOW || r.hour.temperature < 1 ? Cast.SNOW : r.hour.precipitation > 1.4 ? Cast.RAIN : Cast.DRIZZLE;
+            cast = a.isSnow ? Cast.SNOW : r.hour.precipitation > 1.4 ? Cast.RAIN : Cast.DRIZZLE;
         if (isNarrow()) {
             sky(0.5f, 0.34f);
             float below = 12 + line(34) + 17;

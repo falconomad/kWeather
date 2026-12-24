@@ -223,7 +223,9 @@ final class OpenMeteo {
         }
         Condition best = Condition.CLOUDY;
         double most = 0;
-        for (Map.Entry<Condition, Double> e : score.entrySet()) if (e.getValue() > most) { most = e.getValue(); best = e.getKey(); }
+        // With equal votes the last name in the alphabet wins, as in the iPhone app.
+        for (Map.Entry<Condition, Double> e : score.entrySet())
+            if (e.getValue() > most || (e.getValue() == most && e.getKey().name().compareTo(best.name()) > 0)) { most = e.getValue(); best = e.getKey(); }
         return best;
     }
 
