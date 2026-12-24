@@ -11,9 +11,10 @@ import SwiftUI
 struct Falling: View {
     enum Kind: String {
         case rain = "KWRain-Regular", snow = "KWSnow-Regular"
-        /// Steps in a second. Each one is a clock. An iPhone draws a widget 20 times a second and no more (seen in screen
-        /// recordings, iOS 27). With 30 steps the rain moved by one step, then by two, and that looked like stutter.
-        var steps: Int { 20 }
+        /// Steps in a second. Each one is a clock. After each one, an iPhone waits about 50 ms before it draws the
+        /// widget again (seen in screen recordings, iOS 27). With 30 steps the rain moved by one step, then by two. With 20
+        /// it came just too early for every other one, and only 10 were left. So they need a little more than 50 ms.
+        var steps: Int { 18 }
         /// How many times the size fits into the width.
         var width: CGFloat { self == .rain ? 1 : 2 }
         var letter: String { self == .rain ? "r" : "s" }
@@ -37,6 +38,9 @@ struct Falling: View {
                     .fontWeight(nil)
                     .dynamicTypeSize(.large)
                     .lineLimit(1)
+                    // When a clock begins a new minute, iOS would let the line glide back for half a second: rain that rises.
+                    .contentTransition(.identity)
+                    .transaction { $0.animation = nil; $0.disablesAnimations = true }
                     .foregroundStyle(colour)
                     .frame(width: size * kind.width, height: size * 7, alignment: .leading)
                     .offset(y: -size * 1.5)

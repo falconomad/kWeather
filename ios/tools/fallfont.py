@@ -12,7 +12,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 EM = 1200
 # How far a clock moves in a minute, in units, and how high the pattern is. A second must be a whole number of units.
-RAIN, SNOW = 1800, 1200
+RAIN, SNOW = 1980, 1320
 UP, DOWN = 3, 4                 # em of rain above and below the line
 OUT = Path(__file__).parent.parent / "kWeatherWidgets/Fonts"
 DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
@@ -37,8 +37,8 @@ def rain():
     """Thin lines. One em, about 100 points, is the width."""
     pen, p = TTGlyphPen(None), EM / 100
     for row in range(-3, 2):
-        for i in range(14):
-            x, y = (i * 5 % 14 + 0.2 + 0.6 * noise(i, 5)) / 14 * EM, (row + (i + 0.2 + 0.6 * noise(i, 1)) / 14) * RAIN
+        for i in range(15):
+            x, y = (i * 4 % 15 + 0.2 + 0.6 * noise(i, 5)) / 15 * EM, (row + (i + 0.2 + 0.6 * noise(i, 1)) / 15) * RAIN
             half, r = (4 + 2.4 * noise(i, 3)) * p, 0.5 * p
             if y - half < -DOWN * EM or y + half > UP * EM: continue
             pen.moveTo((round(x - r), round(y - half)))
@@ -52,9 +52,11 @@ def rain():
 def snow():
     """Flakes. One em is about 75 points, and two em are the width."""
     pen, p = TTGlyphPen(None), EM / 75
-    for row in range(-DOWN, UP):
-        for i in range(14):
-            oval(pen, (i + 0.1 + 0.8 * noise(i, 3)) / 14 * 2 * EM, (row + (i * 0.618 + 0.25 * noise(i, 5)) % 1) * EM, (1 + 1.3 * noise(i, 1)) * p)
+    for row in range(-4, 3):
+        for i in range(15):
+            y, r = (row + (i * 0.618 + 0.25 * noise(i, 5)) % 1) * SNOW, (1 + 1.3 * noise(i, 1)) * p
+            if y - r < -DOWN * EM or y + r > UP * EM: continue
+            oval(pen, (i + 0.1 + 0.8 * noise(i, 3)) / 15 * 2 * EM, y, r)
     return pen.glyph()
 
 
