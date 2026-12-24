@@ -11,9 +11,10 @@ import WidgetKit
 // iOS gives a widget very little memory, and every clock costs a little power. So there is one sharp picture of each
 // character. It is shown again a hair tilted for the sway, which costs no memory, and a blink adds a small picture of the eyes.
 //
-//   once in 20 seconds   a tiny sway to and fro that takes two seconds
+//   all the time         one quiet thing around the character: rain, snow, wind, mist, light in the rays of the sun or
+//                        stars that twinkle, see Falling.swift
 //   once in 10 seconds   a blink. The sleepy ones peek instead, once in 20
-//   while it is wet      snow or rain falls behind the character instead of the sway, see Falling.swift
+//   once in 20 seconds   a tiny sway to and fro that takes two seconds, only for drops and the dial: they have no weather
 //
 // iOS doesn't move all clocks at exactly the same moment. Without a little overlap the character would sometimes be gone
 // for one frame, so every picture stays until the next one has surely arrived.
@@ -59,6 +60,8 @@ enum Cast: String {
     var sleeps: Bool { self == .snow || self == .moon || self == .mooncloud }
     /// Clouds turn blue at night, like in the app.
     var darkensAtNight: Bool { [.cloud, .rain, .drizzle, .storm, .snow, .wind, .fog].contains(self) }
+    /// Something moves around them all the time.
+    var hasAir: Bool { ![.drop, .dry, .dial].contains(self) }
     /// Something falls around them.
     var isWet: Bool { [.rain, .drizzle, .storm, .snow].contains(self) }
     var shines: Bool { [.sun, .sunhot, .suncloud, .moon, .mooncloud].contains(self) }
@@ -201,7 +204,7 @@ struct LiveCharacter: View {
     var phase: Double?
     /// For the dial: hPa.
     var pressure: Double?
-    /// For the colour of snow and rain.
+    /// For the colour of what moves behind it.
     var isBright = true
 
     private var moves: Bool { isLive && !isDimmed && !calm && Shutter.areReady }
@@ -217,8 +220,9 @@ struct LiveCharacter: View {
 
     private var figure: some View {
         ZStack {
-            if moves && cast.isWet {
+            if moves && cast.hasAir {
                 awake
+                Sunlight(cast: cast, clock: clock)
             } else if moves {
                 awake
                 // Hidden during the first two of twenty seconds. It leaves a little late, when the sway has begun.

@@ -93,7 +93,7 @@ final class WidgetArt {
         if (cast == Cast.DIAL) hand(r.hour.pressure);
     }
 
-    /** Thin lines of rain from the cloud, or flakes around the snowman. The other characters have nothing around them. */
+    /** One quiet thing for each weather. Drops and the dial have none. */
     private int falling(boolean isBright) {
         switch (cast) {
             case RAIN: return isBright ? R.layout.fall_rain : R.layout.fall_rain_dark;
@@ -102,6 +102,13 @@ final class WidgetArt {
             case SNOW:
                 if (Math.max(room.width(), room.height()) < 240) return isBright ? R.layout.fall_snow : R.layout.fall_snow_dark;
                 return isBright ? R.layout.fall_snow_wide : R.layout.fall_snow_wide_dark;
+            case WIND: return isBright ? R.layout.fall_wind : R.layout.fall_wind_dark;
+            case FOG: return isBright ? R.layout.fall_fog : R.layout.fall_fog_dark;
+            case CLOUD: return isBright ? R.layout.fall_cloud : R.layout.fall_cloud_dark;
+            case MOON: case MOONCLOUD: return R.layout.fall_stars;
+            case SUN: return R.layout.fall_sun;
+            case SUNHOT: return R.layout.fall_sunhot;
+            case SUNCLOUD: return R.layout.fall_suncloud;
             default: return 0;
         }
     }
