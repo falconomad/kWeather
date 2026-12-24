@@ -21,7 +21,7 @@ With a free Apple ID the app stops opening after 7 days. Press Run again to rene
 - Places, then "Meet the characters", shows all twelve forms.
 
 ## Tests
-`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for that. The tests build their replies in `ForecastTests/SampleReply.swift` and never go online.
+`swift test` in this folder checks the forecast logic in `Shared`: gaps in the reply, the shift to what is measured now, the rain line, days across clock changes, and places without a sunrise. `Package.swift` is only for that. The tests never go online: they build their replies in `ForecastTests/SampleReply.swift` or read real ones saved in `ForecastTests/Samples` (weather data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0).
 
 ## Widgets
 `kWeatherWidgets` is a second target. `Shared` belongs to both.

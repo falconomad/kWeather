@@ -7,7 +7,7 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     targets: [
         .target(name: "ForecastLogic", path: "Shared"),
-        .testTarget(name: "ForecastTests", dependencies: ["ForecastLogic"], path: "ForecastTests"),
+        .testTarget(name: "ForecastTests", dependencies: ["ForecastLogic"], path: "ForecastTests", resources: [.copy("Samples")]),
     ],
     swiftLanguageModes: [.v5]
 )

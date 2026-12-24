@@ -45,9 +45,11 @@ final class Forecast {
         Condition condition = Condition.CLOUDY;
         /** 0 if there is none, as in polar summer and winter. */
         double sunrise, sunset;
+        /** Without a sunrise: true in polar summer, false in polar winter, null if unknown. */
+        Boolean sunStaysUp;
 
         boolean isDaylight(double date, boolean otherwise) {
-            if (sunrise == 0 || sunset == 0) return otherwise;
+            if (sunrise == 0 || sunset == 0) return sunStaysUp != null ? sunStaysUp : otherwise;
             return date >= sunrise && date < sunset;
         }
     }

@@ -146,6 +146,12 @@ final class OpenMeteo {
             d.condition = typical(g.getValue(), f.zone);
             d.sunrise = sun(daily, "sunrise", g.getKey(), f.zone);
             d.sunset = sun(daily, "sunset", g.getKey(), f.zone);
+            // Where the sun stays up, the service reports it from midnight to midnight. Where it stays down, both are the same midnight.
+            double length = d.sunset - d.sunrise;
+            if (d.sunrise != 0 && d.sunset != 0 && (length < 1 || length >= 86_400)) {
+                d.sunStaysUp = length > 0;
+                d.sunrise = d.sunset = 0;
+            }
             f.days.add(d);
         }
         f.nextHour = minutes(r.optJSONObject("minutely_15"), now);

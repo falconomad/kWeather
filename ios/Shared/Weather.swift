@@ -101,11 +101,13 @@ struct DayWeather: Sendable, Equatable, Identifiable {
     /// Missing in polar summer and winter.
     var sunrise: Date?
     var sunset: Date?
+    /// Without a sunrise: true in polar summer, false in polar winter.
+    var sunStaysUp: Bool?
     var id: Date { start }
 
-    /// Whether a moment on this day is in daylight. Without a sunrise, the caller's guess decides.
+    /// Whether a moment on this day is in daylight. If nothing is known about the sun, the caller's guess decides.
     func isDaylight(_ date: Date, fallback: Bool) -> Bool {
-        guard let sunrise, let sunset else { return fallback }
+        guard let sunrise, let sunset else { return sunStaysUp ?? fallback }
         return date >= sunrise && date < sunset
     }
 }
