@@ -19,6 +19,13 @@ extension Reading {
 }
 
 extension Forecast {
+    /// A whole day in one picture: the light of the early afternoon, with the condition that the list of days shows too.
+    func reading(ofDay i: Int, unit: TemperatureUnit) -> Reading? {
+        guard days.indices.contains(i), var r = reading(at: days[i].start + 13 * 3600, unit: unit) else { return nil }
+        r.hour.condition = days[i].condition
+        return r
+    }
+
     func reading(at date: Date, unit: TemperatureUnit) -> Reading? {
         guard let hour = hour(at: date), !days.isEmpty else { return nil }
         let day = days[dayIndex(for: date)]

@@ -84,7 +84,8 @@ extension Metric {
         switch self {
         case .weather:
             switch h.condition {
-            case .clear: return r.isDay ? "clear \(r.isHot ? "scorching" : warmth)" : "clear night"
+            // The sun can also be angry about the UV index on a cool day. The words are about the warmth.
+            case .clear: return r.isDay ? "clear \(warmth)" : "clear night"
             case .partly:
                 guard r.isDay else { return "partly night" }
                 if h.temperature >= 32 { return "clear scorching" }
