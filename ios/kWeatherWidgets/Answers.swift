@@ -9,14 +9,20 @@ extension Reading {
         // The next hour, minute by minute.
         let gone = max(0, Int(hour.date.timeIntervalSince(forecast.nextHourStart) / 60)), minutes = Array(forecast.nextHour.dropFirst(gone))
         let wet = (minutes.first ?? hour.precipitation) > 0.1
+        // A widget may stay as it is for half an hour or longer. "12 min" would soon be wrong, a time of day stays right.
+        // The forecast changes on the quarter hour, so a minute more or less is only rounding.
+        func clock(_ minute: Int) -> String {
+            let date = forecast.nextHourStart.timeIntervalSince1970 + Double(gone + minute) * 60
+            return time(Date(timeIntervalSince1970: (date / 300).rounded() * 300))
+        }
         if wet {
-            if let end = minutes.firstIndex(where: { $0 <= 0.1 }) { return ("\(max(1, end)) min", "\(word(isSnow)) stops", true, isSnow) }
+            if let end = minutes.firstIndex(where: { $0 <= 0.1 }) { return (clock(end), "\(word(isSnow)) stops", true, isSnow) }
             guard let end = forecast.hours.first(where: { $0.date > hour.date && $0.precipitation <= 0.1 }) else { return (word(isSnow), "All day", true, isSnow) }
             return (time(end.date), "\(word(isSnow)) stops", true, isSnow)
         }
         if let start = minutes.firstIndex(where: { $0 > 0.1 }), start > 0 {
             let willSnow = forecast.hour(at: hour.date + Double(start) * 60)?.fallsAsSnow ?? isSnow
-            return ("\(start) min", "\(word(willSnow)) starts", true, willSnow)
+            return (clock(start), "\(word(willSnow)) starts", true, willSnow)
         }
         let next = forecast.hours.first { $0.date > hour.date && $0.date < hour.date + 86_400 && $0.precipitation > 0.1 && $0.chance >= 0.3 }
         guard let next else { return ("Dry", "For 24 hours", false, false) }

@@ -60,7 +60,49 @@ struct WordsTests {
         #expect(f.nextHourSummary(at: moment("2026-12-23 13:45")) == "Snow starts in about 30 minutes")
     }
 
+    // MARK: The umbrella widget
+
+    /// It may stay on the Home Screen for a long time, so it names the time of day and never counts down.
+    @Test(arguments: [0.0, 1, 7.4, 14.9])
+    func theUmbrellaNamesTheTime(minute: Double) throws {
+        let at = now + minute * 60
+        let starts = try reply { $0.rains(from: moment("2026-12-23 14:30"), to: moment("2026-12-23 18:00"), mmPerHour: 2) }.forecast(at: at)
+        let dry = try #require(starts.reading(at: at, unit: .celsius))
+        #expect(dry.umbrella.big == dry.time(moment("2026-12-23 14:30")) && dry.umbrella.small == "Rain starts" && dry.umbrella.isWet)
+        let stops = try reply { $0.rains(from: moment("2026-12-23 13:00"), to: moment("2026-12-23 14:30"), mmPerHour: 2) }.forecast(at: at)
+        let wet = try #require(stops.reading(at: at, unit: .celsius))
+        #expect(wet.umbrella.big == wet.time(moment("2026-12-23 14:30")) && wet.umbrella.small == "Rain stops")
+        // Ten minutes later the same forecast still says the same.
+        #expect(try #require(starts.reading(at: at + 600, unit: .celsius)).umbrella.big == dry.umbrella.big)
+    }
+
+    @Test func thePeakOfAnotherDayIsNotCalledToday() throws {
+        let f = try reply { $0.hourly["uv_index"] = $0.hours.map { _ in 6 } }.forecast(at: now)
+        #expect(Metric.uv.detail(try #require(f.reading(ofDay: 1, unit: .celsius))) == "Peaks at 6")
+    }
+
+    // MARK: Places
+
+    @Test func aPlaceKeepsItsNameWithoutAConnection() {
+        let old = Place(name: "Berlin", detail: "Germany", latitude: 52.52, longitude: 13.40, isCurrent: true)
+        let near = Place(name: Place.unnamed, detail: "", latitude: 52.53, longitude: 13.41, isCurrent: true)
+        let far = Place(name: Place.unnamed, detail: "", latitude: 48.14, longitude: 11.58, isCurrent: true)
+        #expect(near.named(like: old).name == "Berlin" && near.named(like: old).detail == "Germany" && near.named(like: old).latitude == 52.53)
+        #expect(far.named(like: old) == far && near.named(like: nil) == near)
+        #expect(near.isNear(old) && !far.isNear(old))
+    }
+
     // MARK: Days
+
+    /// On 28 March 2027 the clocks in Berlin go from 2:00 to 3:00, and on 31 October from 3:00 to 2:00.
+    @Test(arguments: [("2027-03-27", 23.75), ("2027-03-28", 22.75), ("2027-10-31", 23.75)])
+    func theLastQuarterStaysWithinTheDay(day: String, hours: Double) throws {
+        let start = moment(day + " 00:00", "Europe/Berlin")
+        let f = try SampleReply("Europe/Berlin", from: start, days: 3).forecast(at: start)
+        let last = f.lastQuarter(of: f.days[0])
+        #expect(last == f.days[0].start + hours * 3600)
+        #expect(f.dayIndex(for: last) == 0)
+    }
 
     @Test func aWholeDayShowsTheConditionOfTheList() throws {
         let f = try reply {

@@ -146,6 +146,13 @@ struct Forecast: Sendable {
         max(0, days.lastIndex { $0.start <= date } ?? 0)
     }
 
+    /// The last quarter hour of a day. On the night when the clocks go forward the day has only 23 hours.
+    func lastQuarter(of day: DayWeather) -> Date {
+        let end = day.start + 23.75 * 3600
+        guard let next = days.first(where: { $0.start > day.start }) else { return end }
+        return min(end, next.start - 900)
+    }
+
     /// The rest of the next hour. The forecast may be a few minutes old, so what has already passed is left out.
     func comingMinutes(at now: Date) -> [Double] {
         Array(nextHour.dropFirst(max(0, Int(now.timeIntervalSince(nextHourStart) / 60))))
@@ -161,7 +168,8 @@ struct Forecast: Sendable {
         func inMinutes(_ n: Int) -> String { "in about \(n) minute\(n == 1 ? "" : "s")" }
         if first > 0.1 {
             if let end = v.firstIndex(where: { $0 <= 0.1 }) { return "\(word) stops \(inMinutes(end))" }
-            return "\(word) for the next hour"
+            // Without a connection less than an hour may be known. After that it may well go on.
+            return v.count < 45 ? "\(word) for at least \(v.count) minute\(v.count == 1 ? "" : "s")" : "\(word) for the next hour"
         }
         return "\(word) starts \(inMinutes(wait))"
     }
@@ -177,12 +185,27 @@ struct Forecast: Sendable {
 }
 
 struct Place: Codable, Hashable, Identifiable, Sendable {
+    /// The name of a place that nobody could name, for example without a connection.
+    static let unnamed = "Current location"
+
     var name: String
     var detail: String
     var latitude: Double
     var longitude: Double
     var isCurrent = false
     var id: String { isCurrent ? "current" : String(format: "%.2f,%.2f", latitude, longitude) }
+
+    /// Within about 3 km. The weather is the same there.
+    func isNear(_ other: Place) -> Bool { abs(latitude - other.latitude) + abs(longitude - other.longitude) <= 0.03 }
+
+    /// Without a connection a place has no name. If the phone has hardly moved, the name it had is still right.
+    func named(like old: Place?) -> Place {
+        guard name == Place.unnamed, let old, isNear(old) else { return self }
+        var place = self
+        place.name = old.name
+        place.detail = old.detail
+        return place
+    }
 }
 
 /// Anything that can deliver a forecast. WeatherKit will be a second type that conforms to this.

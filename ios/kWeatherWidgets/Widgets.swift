@@ -29,7 +29,7 @@ struct NowWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "now", intent: WeatherIntent.self, provider: WeatherProvider<WeatherIntent>()) { NowView(entry: $0) }
             .configurationDisplayName("Now")
-            .description("The weather in person. Tap it for a trick.")
+            .description("The weather in person.")
             .supportedFamilies(allSizes)
             .contentMarginsDisabled()
     }

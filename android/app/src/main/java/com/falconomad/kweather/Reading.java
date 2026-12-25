@@ -105,19 +105,28 @@ final class Reading {
 
     private static String word(boolean isSnow) { return isSnow ? "Snow" : "Rain"; }
 
+    /**
+     * A widget may stay as it is for half an hour or longer. "12 min" would soon be wrong, a time of day stays right.
+     * The forecast changes on the quarter hour, so a minute more or less is only rounding.
+     */
+    private String clock(int minute) {
+        int gone = Math.max(0, (int) ((hour.date - forecast.nextHourStart) / 60));
+        return time(Math.round((forecast.nextHourStart + (gone + minute) * 60) / 300) * 300.0);
+    }
+
     Umbrella umbrella() {
         boolean isSnow = hour.fallsAsSnow();
         double[] minutes = coming(hour.date);
         boolean wet = (minutes.length > 0 ? minutes[0] : hour.precipitation) > 0.1;
         if (wet) {
             String stops = word(isSnow) + " stops";
-            for (int i = 0; i < minutes.length; i++) if (minutes[i] <= 0.1) return new Umbrella(Math.max(1, i) + " min", stops, true, isSnow);
+            for (int i = 0; i < minutes.length; i++) if (minutes[i] <= 0.1) return new Umbrella(clock(i), stops, true, isSnow);
             for (Forecast.Hour h : forecast.hours) if (h.date > hour.date && h.precipitation <= 0.1) return new Umbrella(time(h.date), stops, true, isSnow);
             return new Umbrella(word(isSnow), "All day", true, isSnow);
         }
         for (int i = 1; i < minutes.length; i++) if (minutes[i] > 0.1) {
             boolean willSnow = forecast.hour(hour.date + i * 60).fallsAsSnow();
-            return new Umbrella(i + " min", word(willSnow) + " starts", true, willSnow);
+            return new Umbrella(clock(i), word(willSnow) + " starts", true, willSnow);
         }
         for (Forecast.Hour h : forecast.hours)
             if (h.date > hour.date && h.date < hour.date + 86_400 && h.precipitation > 0.1 && h.chance >= 0.3)

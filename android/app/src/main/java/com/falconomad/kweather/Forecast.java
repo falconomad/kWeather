@@ -85,6 +85,13 @@ final class Forecast {
         return 0;
     }
 
+    /** The last quarter hour of a day. On the night when the clocks go forward the day has only 23 hours. */
+    double lastQuarter(Day day) {
+        double end = day.start + 23.75 * 3600;
+        for (Day d : days) if (d.start > day.start) return Math.min(end, d.start - 900);
+        return end;
+    }
+
     /** The word for what falls in the next hour, decided at the moment when it falls. */
     String nextHourWord(double[] v, double now) {
         int wait = 0;
@@ -99,6 +106,8 @@ final class Forecast {
         boolean isWet = v[0] > 0.1;
         for (int i = 1; i < v.length; i++)
             if (v[i] > 0.1 != isWet) return word + (isWet ? " stops" : " starts") + " in about " + i + (i == 1 ? " minute" : " minutes");
+        // Without a connection less than an hour may be known. After that it may well go on.
+        if (isWet && v.length < 45) return word + " for at least " + v.length + (v.length == 1 ? " minute" : " minutes");
         return word + " for the next hour";
     }
 

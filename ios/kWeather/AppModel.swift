@@ -154,7 +154,8 @@ final class AppModel {
 
     private func located(_ outcome: LocationService.Outcome) {
         switch outcome {
-        case .found(let place):
+        case .found(let found):
+            let place = found.named(like: current)
             lastFix = .now
             location = .found
             // Every fix differs by a few metres. Within about a kilometre it is still the same place.
@@ -163,9 +164,7 @@ final class AppModel {
                 return
             }
             // A move of more than about 3 km needs a new forecast.
-            if let old = current, abs(old.latitude - place.latitude) + abs(old.longitude - place.longitude) > 0.03 {
-                forecasts["current"] = nil
-            }
+            if let old = current, !place.isNear(old) { forecasts["current"] = nil }
             current = place
             arrange()
             save(place, "current")
@@ -193,20 +192,29 @@ final class AppModel {
             // Another place may still be known from an hour ago or from a widget. Reading that doesn't hold up the screen.
             if forecasts[place.id] == nil, place.id != self.place?.id,
                let known = await Task.detached(operation: { WeatherCache.stored(place.latitude, place.longitude, younger: 3600) }).value {
-                forecasts[place.id] = known
                 loading.remove(place.id)
+                if hasMoved(place) { refresh() } else { forecasts[place.id] = known }
                 return
             }
             do {
-                forecasts[place.id] = try await source.forecast(latitude: place.latitude, longitude: place.longitude)
+                let fresh = try await source.forecast(latitude: place.latitude, longitude: place.longitude)
+                if hasMoved(place) { loading.remove(place.id); refresh(); return }
+                forecasts[place.id] = fresh
                 failed.remove(place.id)
                 // The widgets show the same weather as the app, also between their own visits.
                 if place.id == "current" || saved.contains(where: { $0.id == place.id }) { wakeWidgets() }
             } catch {
+                if hasMoved(place) { loading.remove(place.id); refresh(); return }
                 failed.insert(place.id)
             }
             loading.remove(place.id)
         }
+    }
+
+    /// The phone may have found itself in another town while the weather was on its way. Then that weather belongs to the old one.
+    private func hasMoved(_ place: Place) -> Bool {
+        guard let known = places.first(where: { $0.id == place.id }) else { return false }
+        return !known.isNear(place)
     }
 
     func retry() { failed = []; refresh() }
@@ -240,9 +248,9 @@ final class AppModel {
     }
 
     func scrub(to hour: Double) {
-        guard let day = reading?.day else { return }
+        guard let day = reading?.day, let end = forecast?.lastQuarter(of: day) else { return }
         stop()
-        picked = day.start.addingTimeInterval(min(23.75, max(0, hour)) * 3600)
+        picked = min(end, day.start.addingTimeInterval(max(0, hour) * 3600))
     }
     func show(day: DayWeather) {
         stop()
@@ -253,10 +261,9 @@ final class AppModel {
     /// Plays the shown day like a timelapse.
     func togglePlay() {
         if isPlaying { return stop() }
-        guard let day = reading?.day else { return }
+        guard let day = reading?.day, let end = forecast?.lastQuarter(of: day) else { return }
         if hourOfDay > 22 { picked = day.start } else { picked = date }
         isPlaying = true
-        let end = day.start.addingTimeInterval(23.75 * 3600)
         ticker.start { [weak self] seconds in
             guard let self, self.isPlaying, let at = self.picked else { return }
             self.picked = min(end, at.addingTimeInterval(min(seconds, 0.1) * 2.1 * 3600))
