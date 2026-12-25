@@ -107,6 +107,7 @@ public class OpenMeteoTest {
         assertEquals("Snow stops in about 20 minutes", Forecast.nextHourText(wetThenDry, "Snow"));
         assertEquals("Rain for the next hour", Forecast.nextHourText(wet, "Rain"));
         assertEquals("Rain starts in about 1 minute", Forecast.nextHourText(soon, "Rain"));
+        assertEquals("Rain for at least 20 minutes", Forecast.nextHourText(Arrays.copyOfRange(wet, 40, 60), "Rain"));
         assertEquals("", Forecast.nextHourText(new double[0], "Rain"));
     }
 
@@ -169,7 +170,7 @@ public class OpenMeteoTest {
         Forecast f = read(rains(steady(temperature, 0, code), "14:15", "18:00", 2), now);
         assertEquals(word, f.nextHourWord(f.nextHour, now));
         Reading.Umbrella u = f.reading(now, false).umbrella();
-        assertEquals("15 min", u.big);
+        assertEquals("14:15", u.big);
         assertEquals(word + " starts", u.small);
         assertEquals(word.equals("Snow"), u.isSnow);
     }
@@ -208,6 +209,51 @@ public class OpenMeteoTest {
         JSONObject r = reply();
         for (int i = 14; i < 24; i++) set(r, "weather_code", i, 3);
         assertEquals(Condition.CLOUDY, read(r, moment("14:00")).days.get(0).condition);
+    }
+
+    // The umbrella widget
+
+    /** It may stay on the home screen for a long time, so it names the time of day and never counts down. */
+    @Test public void theUmbrellaNamesTheTime() throws Exception {
+        for (double minute : new double[] {0, 1, 7.4, 14.9}) {
+            double now = moment("14:00") + minute * 60;
+            Forecast starts = read(rains(reply(), "14:30", "18:00", 2), now), stops = read(rains(reply(), "13:00", "14:30", 2), now);
+            Reading.Umbrella dry = starts.reading(now, false).umbrella(), wet = stops.reading(now, false).umbrella();
+            assertEquals("14:30 Rain starts", dry.big + " " + dry.small);
+            assertEquals("14:30 Rain stops", wet.big + " " + wet.small);
+            // Ten minutes later the same forecast still says the same.
+            assertEquals("14:30", starts.reading(now + 600, false).umbrella().big);
+        }
+    }
+
+    @Test public void thePeakOfAnotherDayIsNotCalledToday() throws Exception {
+        assertEquals("Peaks at 6", Metric.UV.detail(read(steady(20, 6, 0), moment("14:00")).readingOfDay(1, false)));
+    }
+
+    // Places
+
+    @Test public void aPlaceKeepsItsNameWithoutAConnection() {
+        Place old = new Place("Berlin", "Germany", 52.52, 13.40, true);
+        Place near = new Place(Place.UNNAMED, "", 52.53, 13.41, true), far = new Place(Place.UNNAMED, "", 48.14, 11.58, true);
+        assertEquals("Berlin", near.namedLike(old).name);
+        assertEquals("Germany", near.namedLike(old).detail);
+        assertEquals(52.53, near.namedLike(old).latitude, 0);
+        assertEquals(far, far.namedLike(old));
+        assertEquals(near, near.namedLike(null));
+        assertTrue(near.isNear(old));
+        assertFalse(far.isNear(old));
+    }
+
+    /** On 28 March 2027 the clocks in Berlin go from 2:00 to 3:00, and on 31 October from 3:00 to 2:00. */
+    @Test public void theLastQuarterStaysWithinTheDay() throws Exception {
+        String[] days = {"2027-03-27", "2027-03-28", "2027-10-31"};
+        double[] hours = {23.75, 22.75, 23.75};
+        for (int i = 0; i < days.length; i++) {
+            Forecast f = read(reply("Europe/Berlin", moment(days[i] + "T00:00", "Europe/Berlin")), moment(days[i] + "T00:00", "Europe/Berlin"));
+            double last = f.lastQuarter(f.days.get(0));
+            assertEquals(f.days.get(0).start + hours[i] * 3600, last, 0);
+            assertEquals(0, f.dayIndex(last));
+        }
     }
 
     // Sunrise and sunset

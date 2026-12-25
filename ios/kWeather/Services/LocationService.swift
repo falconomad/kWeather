@@ -35,7 +35,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         CLGeocoder().reverseGeocodeLocation(location) { [weak self] marks, _ in
             let mark = marks?.first
-            let place = Place(name: mark?.locality ?? mark?.name ?? "Current location",
+            let place = Place(name: mark?.locality ?? mark?.name ?? Place.unnamed,
                               detail: mark?.country ?? "",
                               latitude: location.coordinate.latitude,
                               longitude: location.coordinate.longitude,

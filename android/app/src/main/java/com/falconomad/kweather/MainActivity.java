@@ -298,7 +298,7 @@ public final class MainActivity extends Activity implements HomeView.Host, Place
                     if (a.getCountryName() != null) country = a.getCountryName();
                 }
             } catch (IOException | RuntimeException ignored) { }
-            Place p = new Place(name == null ? "Current location" : name, country, l.getLatitude(), l.getLongitude(), true);
+            Place p = new Place(name == null ? Place.UNNAMED : name, country, l.getLatitude(), l.getLongitude(), true);
             main.post(() -> model.located(p));
         }).start();
     }

@@ -121,13 +121,15 @@ private actor Desk {
     private var asked: [String: Task<Forecast?, Never>] = [:]
 
     func weather(for place: Place) async -> Forecast? {
-        if let running = asked[place.id] { return await running.value }
+        // By where it is and not by its id, because "my location" may be another town by now.
+        let spot = "\(place.latitude),\(place.longitude)"
+        if let running = asked[spot] { return await running.value }
         // The app or another widget may have asked just now.
         if let known = WeatherCache.stored(place.latitude, place.longitude, younger: 1500) { return known }
         let task = Task<Forecast?, Never> { try? await OpenMeteoSource().forecast(latitude: place.latitude, longitude: place.longitude) }
-        asked[place.id] = task
+        asked[spot] = task
         let answer = await task.value
-        asked[place.id] = nil
+        asked[spot] = nil
         return answer
     }
 }

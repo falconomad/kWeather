@@ -87,6 +87,7 @@ struct RainLineTests {
         #expect(try says(dry(20) + wet(40)) == "Rain starts in about 20 minutes")
         #expect(try says(wet(20) + dry(40)) == "Rain stops in about 20 minutes")
         #expect(try says(wet(60)) == "Rain for the next hour")
+        #expect(try says(wet(60), minutesLater: 40) == "Rain for at least 20 minutes")
         #expect(try says(dry(20) + wet(40), temperature: -2) == "Snow starts in about 20 minutes")
     }
 
