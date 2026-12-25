@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Actions for TalkBack -->
+    <item name="next_place" type="id" />
+    <item name="previous_place" type="id" />
+</resources>

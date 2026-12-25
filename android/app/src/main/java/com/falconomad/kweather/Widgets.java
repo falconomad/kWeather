@@ -46,6 +46,8 @@ final class Widgets {
     private static final Class<?>[] KINDS = {NowWidget.class, HoursWidget.class, RainWidget.class, MeasureWidget.class, PairWidget.class};
     static final String PLACE = "place", MEASURE = "measure", TOMORROW = "tomorrow", STILL = "still";
     private static final int JOB = 1, SOON = 2;
+    static final int REDRAW = 3;
+    private static final String PAINTED = "widgetsPainted";
     // One after the other: painting several at once would need several times the memory.
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -65,11 +67,14 @@ final class Widgets {
         return list;
     }
 
-    /** Fresh weather every half hour, when there is a connection. The system may wait a little and do it together with others. */
+    /**
+     * Fresh weather every half hour, when there is a connection. The system may wait a little and do it together with others.
+     * Without a connection or with a low battery the widgets still go on to the right hour, with the weather the phone knows.
+     */
     static void plan(Context c) {
         JobScheduler s = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        if (s.getPendingJob(JOB) != null) return;
-        s.schedule(new JobInfo.Builder(JOB, new ComponentName(c, WidgetJob.class)).setPeriodic(1_800_000, 600_000)
+        if (s.getPendingJob(REDRAW) == null) s.schedule(new JobInfo.Builder(REDRAW, new ComponentName(c, WidgetJob.class)).setPeriodic(1_800_000, 600_000).build());
+        if (s.getPendingJob(JOB) == null) s.schedule(new JobInfo.Builder(JOB, new ComponentName(c, WidgetJob.class)).setPeriodic(1_800_000, 600_000)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setRequiresBatteryNotLow(true).build());
     }
 
@@ -97,12 +102,23 @@ final class Widgets {
         MAIN.postDelayed(soon, 1000);
     }
 
-    static void refresh(Context c, Runnable done) {
+    static void refresh(Context c, Runnable done) { paintAll(c, true, done); }
+
+    /** The next hour of the weather the phone already knows. Nothing to do if they were painted a moment ago. */
+    static void redraw(Context c, Runnable done) {
+        double age = Model.seconds() - new Store(c).number(PAINTED);
+        if (age >= 0 && age < 1500) done.run(); else paintAll(c, false, done);
+    }
+
+    private static void paintAll(Context c, boolean mayAsk, Runnable done) {
         WORK.execute(() -> {
             List<Integer> list = all(c);
             int[] ids = new int[list.size()];
             for (int i = 0; i < ids.length; i++) ids[i] = list.get(i);
-            try { update(c, ids, true); } finally { if (done != null) MAIN.post(done); }
+            try {
+                update(c, ids, mayAsk);
+                new Store(c).set(PAINTED, (long) Model.seconds());
+            } finally { if (done != null) MAIN.post(done); }
         });
     }
 

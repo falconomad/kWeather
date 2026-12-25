@@ -126,6 +126,8 @@ final class Model {
             Forecast fresh = f;
             main.post(() -> {
                 loading.remove(p.id);
+                // The phone may have found itself in another town while the weather was on its way. Then that weather belongs to the old one.
+                if (hasMoved(p)) { refresh(); changed(); return; }
                 if (fresh == null) failed.add(p.id);
                 else {
                     failed.remove(p.id);
@@ -139,9 +141,15 @@ final class Model {
         });
     }
 
+    private boolean hasMoved(Place p) {
+        for (Place known : places) if (known.id.equals(p.id)) return !known.isNear(p);
+        return false;
+    }
+
     void retry() { failed.clear(); refresh(); changed(); }
 
-    void located(Place found) {
+    void located(Place fix) {
+        Place found = fix.namedLike(current);
         lastFix = seconds();
         location = Location.FOUND;
         if (current != null) {
@@ -149,7 +157,7 @@ final class Model {
             // Every fix differs by a few metres. Within about a kilometre it is still the same place.
             if (current.name.equals(found.name) && moved < 0.015) { refresh(); changed(); return; }
             // A move of more than about 3 km needs a new forecast.
-            if (moved > 0.03) forecasts.remove("current");
+            if (!found.isNear(current)) forecasts.remove("current");
         }
         current = found;
         store.setCurrent(found);
@@ -211,7 +219,7 @@ final class Model {
     void scrub(double hour) {
         if (reading == null) return;
         isPlaying = false;
-        picked = reading.day.start + Math.min(23.75, Math.max(0, hour)) * 3600;
+        picked = Math.min(reading.forecast.lastQuarter(reading.day), reading.day.start + Math.max(0, hour) * 3600);
         read();
         changed();
     }
@@ -242,7 +250,7 @@ final class Model {
     /** Called for every picture of the screen while the day plays. */
     void playOn(double dt) {
         if (!isPlaying || reading == null) return;
-        double end = reading.day.start + 23.75 * 3600;
+        double end = reading.forecast.lastQuarter(reading.day);
         picked = Math.min(end, picked + Math.min(dt, 0.1) * 2.1 * 3600);
         if (picked >= end) isPlaying = false;
         read();

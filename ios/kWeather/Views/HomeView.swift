@@ -365,6 +365,7 @@ struct ReadingText: View {
             model.step(isNext ? 1 : -1)
         })
         .accessibilityAction(named: "Next place") { model.step(1) }
+        .accessibilityAction(named: "Previous place") { model.step(-1) }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: model.place?.id)
     }
 

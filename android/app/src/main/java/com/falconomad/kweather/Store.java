@@ -33,6 +33,8 @@ final class Store {
     void set(String name, boolean value) { prefs.edit().putBoolean(name, value).apply(); }
     String text(String name) { return prefs.getString(name, null); }
     void set(String name, String value) { prefs.edit().putString(name, value).apply(); }
+    long number(String name) { return prefs.getLong(name, 0); }
+    void set(String name, long value) { prefs.edit().putLong(name, value).apply(); }
     void remove(String... names) { SharedPreferences.Editor e = prefs.edit(); for (String n : names) e.remove(n); e.apply(); }
 
     boolean fahrenheit() { return flag(UNIT, false); }

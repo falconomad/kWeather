@@ -4,9 +4,11 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
@@ -161,6 +163,21 @@ final class ReadingView extends LinearLayout {
             }
             this.unit = unit;
             invalidate();
+        }
+
+        // Swiping belongs to TalkBack while it is on. So the places are in its menu of actions.
+
+        @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            if (Model.get(getContext()).places.size() < 2) return;
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.next_place, "Next place"));
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(R.id.previous_place, "Previous place"));
+        }
+
+        @Override public boolean performAccessibilityAction(int action, Bundle arguments) {
+            if (action != R.id.next_place && action != R.id.previous_place) return super.performAccessibilityAction(action, arguments);
+            Model.get(getContext()).step(action == R.id.next_place ? 1 : -1);
+            return true;
         }
 
         void light(double dx, double dy) { lightX = dx; lightY = dy; if (shadow != 0) invalidate(); }

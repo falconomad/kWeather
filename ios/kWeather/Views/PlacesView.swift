@@ -7,6 +7,7 @@ struct PlacesView: View {
     @State private var search = PlaceSearch()
     @State private var text = ""
     @State private var opening = false
+    @State private var notFound = false
     @State private var showsGallery = false
     @AppStorage(SoundBox.onKey) private var hasSound = true
     @AppStorage(SoundBox.alwaysKey) private var hasSoundInSilentMode = false
@@ -32,6 +33,7 @@ struct PlacesView: View {
                             Button("Meet the characters") { showsGallery = true }
                         }
                     } else {
+                        if notFound { Text("Couldn't open this place. Check your connection.") }
                         ForEach(search.results, id: \.self) { result in
                             Button { open(result) } label: {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -59,7 +61,7 @@ struct PlacesView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search for a city")
-            .onChange(of: text) { _, new in search.update(new) }
+            .onChange(of: text) { _, new in notFound = false; search.update(new) }
             .onChange(of: hasSound) { _, isOn in if !isOn { SoundBox.shared.hush() } }
             .onChange(of: hasSoundInSilentMode) { _, _ in SoundBox.shared.settingsChanged() }
             .sheet(isPresented: $showsGallery) { FormGallery() }
@@ -104,11 +106,15 @@ struct PlacesView: View {
 
     private func open(_ result: MKLocalSearchCompletion) {
         opening = true
+        notFound = false
         Task {
             if let place = await search.place(for: result) {
                 if !model.isSaved(place) { model.toggleSaved(place) }
                 model.open(place)
                 dismiss()
+            } else {
+                notFound = true
+                AccessibilityNotification.Announcement("Couldn't open this place. Check your connection.").post()
             }
             opening = false
         }

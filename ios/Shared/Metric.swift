@@ -126,7 +126,7 @@ enum Metric: String, CaseIterable, Identifiable, Sendable {
         case .weather: return "Feels like \(r.unit.text(h.feelsLike)). High \(r.unit.text(d.high)), low \(r.unit.text(d.low))"
         case .rain: return "\(Int((h.chance * 100).rounded()))% chance. \(Int(d.precipitation.rounded())) mm over the day"
         case .wind: return "Gusts up to \(Int(h.windGust.rounded())) km/h"
-        case .uv: return d.maxUV < 2.5 ? "Low all day" : "Peaks at \(Int(d.maxUV.rounded())) today"
+        case .uv: return d.maxUV < 2.5 ? "Low all day" : "Peaks at \(Int(d.maxUV.rounded()))"
         case .humidity: return "Dew point \(r.unit.text(h.dewPoint))"
         case .visibility: return "Cloud cover \(Int((h.cloudCover * 100).rounded()))%"
         case .pressure: return h.pressure > 1013 ? "High pressure, usually settled" : "Low pressure, usually changeable"

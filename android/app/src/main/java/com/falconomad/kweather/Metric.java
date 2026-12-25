@@ -85,7 +85,7 @@ enum Metric {
             case WEATHER: return "Feels like " + r.degrees(h.feelsLike);
             case RAIN: return whole(h.chance * 100) + "% chance. " + whole(d.precipitation) + " mm over the day";
             case WIND: return "Gusts up to " + whole(h.windGust) + " km/h";
-            case UV: return d.maxUV < 2.5 ? "Low all day" : "Peaks at " + whole(d.maxUV) + " today";
+            case UV: return d.maxUV < 2.5 ? "Low all day" : "Peaks at " + whole(d.maxUV);
             case HUMIDITY: return "Dew point " + r.degrees(h.dewPoint);
             case VISIBILITY: return "Cloud cover " + whole(h.cloudCover * 100) + "%";
             case PRESSURE: return (h.pressure > 1013 ? "High" : "Low") + " pressure";
